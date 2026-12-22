@@ -1504,6 +1504,9 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           pin: ledgerPack.pin,
           to: d,
           endValue: p.value,
+          // Mismo tramo vivo por precios que el encabezado.
+          daily: ledgerPack.daily || null,
+          tailEnd: ledgerPack.endClose || null,
         })
         return r?.pct ?? 0
       })
