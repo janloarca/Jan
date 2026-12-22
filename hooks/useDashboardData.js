@@ -8,7 +8,7 @@ import { useTabCoordination } from './useTabCoordination'
 import { authFetch, safeJson } from '@/lib/authFetch'
 import { accountsUSDFromBreakdown, anchorAccountsUSD, lateItemsStart, persistedLateStart, lateStartToPersist } from '@/lib/ytdAnchor'
 import { setBaseCurrency, setLang as setUtilsLang, computeModifiedDietz, getItemValue, getTypeCategory, getInvestmentClass, isExcludedFromNetWorth, isBankLike, computeDayChange, augmentSnapshots, projectItemAnnualIncome, findYearStartAnchor, anchorMissesLateItems, lateItemsOf, findMonthStartAnchor, anchorStartTs, flowsAfterAnchor, computeScopedReturns, shouldHoldFlat, combineAccountCalibrations, accountKeyOfItem, BROKER_NAV_SOURCES, heldFlatAccountValueUSD, isMarketPriced, effectiveAcqTs, entryFeeAddbacks, getEffectiveYield, isPerShareIncome } from '@/components/dashboard/utils'
-import { buildHistoryRequestBody } from '@/lib/historyPayload'
+import { buildHistoryRequestBody, buildHistoryItemsPayload } from '@/lib/historyPayload'
 import { scopeTagFor, tagForScope } from '@/lib/scopeTag'
 import { isReinvestedDividend, reinvestIndex } from '@/lib/dividendCash'
 import { hasDividendInMonth, redundantAutoDividendIds, creditableBackfills, creditDestinationBalance, dividendCreditTarget, marketYieldFallback } from '@/lib/autoDividends'
@@ -45,7 +45,9 @@ import { attributeYtd, deriveBrokerStart, pickAnchorBreakdown } from '@/lib/ytdA
 import { snapshotAssetsUSD, assetOnlyFlows, dropManualBrokerFlows, ibkrItemIds } from '@/lib/assetReturns'
 import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedBy } from '@/lib/friendsPublish'
 import { isScopedView, transactionsForItems } from '@/lib/portfolioScope'
-import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE } from '@/lib/ledgerFlows'
+import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow } from '@/lib/ledgerFlows'
+import { reconciledShapeItems } from '@/lib/ledgerSeries'
+import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
 
@@ -2637,6 +2639,88 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     return () => { cancelled = true }
   }, [loadItemSnapshots, dataLoading, accountMembershipSig, baseCurrency, convert])
 
+  // 22 dic 2026 (aprobado por el usuario). Cuentas de broker CONCILIADAS: su
+  // fila del desglose del YTD muestra el mismo TWR de AÑO que su gráfica.
+  // La forma diaria de cada cuenta se pide igual que la pide la gráfica de esa
+  // cuenta (cantidad de hoy × cierre, 6 meses, lib/ledgerSeries.js
+  // reconciledShapeItems). Si la petición falla, la forma queda vacía y el
+  // tramo vivo se mide como antes (valor vivo contra el último cierre).
+  const ledgerAccountsSetting = settings?.ledgerAccounts || null
+  const [ledgerShapeByKey, setLedgerShapeByKey] = useState({})
+  const ledgerShapeSig = useMemo(() => {
+    const la = ledgerAccountsSetting
+    if (!la) return ''
+    return (portfolioItems || [])
+      .filter((it) => it && it._ledgerAccount && la[String(it._ledgerAccount)] && !it.isDebt && !isExcludedFromNetWorth(it))
+      .map((it) => `${it._ledgerAccount}:${it.id}:${it.quantity}:${it.symbol || ''}`)
+      .sort()
+      .join('|')
+  }, [portfolioItems, ledgerAccountsSetting])
+  useEffect(() => {
+    if (dataLoading || !ledgerShapeSig || !ledgerAccountsSetting) return undefined
+    let cancelled = false
+    const keys = [...new Set(ledgerShapeSig.split('|').map((s) => s.split(':')[0]))]
+    ;(async () => {
+      const out = {}
+      for (const key of keys) {
+        const acctItems = (portfolioItems || []).filter((it) => it && String(it._ledgerAccount || '') === key && !it.isDebt && !isExcludedFromNetWorth(it))
+        try {
+          const res = await authFetch('/api/prices/portfolio-history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              items: reconciledShapeItems(buildHistoryItemsPayload({ items: acctItems, transactions: viewTransactions, lots, convert })),
+              period: '6M',
+            }),
+          })
+          if (!res.ok) { out[key] = []; continue }
+          const data = await safeJson(res)
+          out[key] = (data?.dataPoints || [])
+            .map((dp) => ({ d: new Date(dp.ts).toISOString().slice(0, 10), v: Number(dp.total) }))
+            .filter((p) => p.d && p.v > 0)
+        } catch (e) {
+          out[key] = []
+        }
+      }
+      if (!cancelled) setLedgerShapeByKey(out)
+    })()
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataLoading, ledgerShapeSig, viewTransactions, lots])
+
+  const reconciledYtdByKey = useMemo(() => {
+    const la = ledgerAccountsSetting
+    if (!la) return null
+    const out = {}
+    const bc = baseCurrency || 'USD'
+    const toBase = (usd) => (convert ? convert(usd, 'USD', bc) : usd)
+    for (const [key, acct] of Object.entries(la)) {
+      if (!acct || !Array.isArray(acct.nav) || acct.nav.length === 0) continue
+      const acctItems = (portfolioItems || []).filter((it) => it && String(it._ledgerAccount || '') === String(key) && !isExcludedFromNetWorth(it))
+      if (acctItems.length === 0) continue
+      const endValue = acctItems.reduce((sum, it) => sum + getItemValue(it), 0)
+      const nav = acct.nav
+        .filter((p) => p && p.d && Number(p.v) > 0)
+        .map((p) => ({ d: p.d, v: toBase(Number(p.v)), r: p.r, ...(p.f === 'd' ? { f: 'd' } : {}) }))
+      const flows = (viewTransactions || [])
+        .filter((tx) => isLedgerFlow(tx) && String(tx._ledgerAccount) === String(key) && tx.date)
+        .map((tx) => {
+          const raw = Math.abs(Number(tx.totalAmount ?? tx.amount ?? 0)) || 0
+          const amount = convert ? convert(raw, tx.currency || 'USD', bc) : raw
+          return { date: String(tx.date).slice(0, 10), amount: (tx.type || '').toUpperCase() === 'WITHDRAWAL' ? -amount : amount }
+        })
+      const daily = (ledgerShapeByKey[key] || []).map((p) => ({ d: p.d, v: toBase(p.v) }))
+      const rec = reconciledAccountYtd({
+        nav, flows, daily,
+        today: new Date().toISOString().slice(0, 10),
+        endValue: endValue > 0 ? endValue : null,
+        now: Date.now(),
+      })
+      if (rec) out[key] = rec
+    }
+    return Object.keys(out).length > 0 ? out : null
+  }, [ledgerAccountsSetting, portfolioItems, viewTransactions, ledgerShapeByKey, convert, baseCurrency])
+
   // "What is actually driving my YTD", rebuilt per ACCOUNT (FASE GR).
   //
   // The previous version decomposed the year position by position straight from
@@ -3182,7 +3266,9 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     const termAccounts = (usedAccounts || build(null, null))
       .map((a) => ({ name: a.name, start: a.start, end: a.endVal, flow: a.flow, real: !!a.startIsReal, src: a.startSrc, srcDate: a.startDate || null }))
     return {
-      breakdown,
+      // Cuenta conciliada: su fila con el TWR de su gráfica, y la diferencia
+      // contra el encabezado en «Sin atribuir» (lib/ledgerYtdBreakdown.js).
+      breakdown: breakdown ? applyReconciledRowsToBreakdown(breakdown, reconciledYtdByKey, ytdChange) : breakdown,
       // La FECHA del ancla, no solo su valor: `findYearStartAnchor` acepta el
       // snapshot más cercano dentro de una ventana alrededor del 1 de enero, así
       // que el arranque puede estar parado semanas después. En una cuenta que se
@@ -3236,7 +3322,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         brokerAnchorFound: brokerStartUSD != null,
       },
     }
-  }, [ytdEndpoints, portfolioItems, convert, baseCurrency, lang, ytdChange, ytdStartValue, ytdStartTs, ytdStartSrc, ytdFlowsUsed, ytdAnchorDoc, ytdStartLateByAccount, snapshots, convertSnapshot, spreadsheetStart, transactions, lots])
+  }, [ytdEndpoints, portfolioItems, convert, baseCurrency, lang, ytdChange, ytdStartValue, ytdStartTs, ytdStartSrc, ytdFlowsUsed, ytdAnchorDoc, ytdStartLateByAccount, snapshots, convertSnapshot, spreadsheetStart, transactions, lots, reconciledYtdByKey])
 
   // Month-to-date return (Modified Dietz) — the "how are we doing THIS month"
   // number for the Friends monthly leaderboard. Same shape as YTD, anchored to
