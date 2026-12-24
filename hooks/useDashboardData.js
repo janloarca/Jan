@@ -47,6 +47,7 @@ import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedB
 import { isScopedView, transactionsForItems } from '@/lib/portfolioScope'
 import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow } from '@/lib/ledgerFlows'
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
+import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
@@ -2675,9 +2676,33 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           })
           if (!res.ok) { out[key] = []; continue }
           const data = await safeJson(res)
-          out[key] = (data?.dataPoints || [])
+          const shape = (data?.dataPoints || [])
             .map((dp) => ({ d: new Date(dp.ts).toISOString().slice(0, 10), v: Number(dp.total) }))
             .filter((p) => p.d && p.v > 0)
+          out[key] = shape
+          // 24 dic 2026. Tramo vivo con las cantidades del último cierre
+          // guardado (lib/ledgerTailHoldings.js). Si los lotes no permiten
+          // reconstruirlas, o no cambiaron, se queda la forma de siempre.
+          const closeDate = lastStoredClose(ledgerAccountsSetting?.[key]?.nav, new Date().toISOString().slice(0, 10))
+          const held = closeDate ? holdingsAtClose({ items: portfolioItems, lots, accountKey: key, closeDate }) : null
+          if (held && held.changed && shape.length > 0) {
+            const payload = reconciledShapeItems(buildHistoryItemsPayload({ items: acctItems, transactions: viewTransactions, lots, convert }))
+            const tailItems = tailShapeItems(payload, held)
+            if (tailItems) {
+              const res2 = await authFetch('/api/prices/portfolio-history', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: tailItems, period: '6M' }),
+              })
+              if (res2.ok) {
+                const data2 = await safeJson(res2)
+                const tail = (data2?.dataPoints || [])
+                  .map((dp) => ({ d: new Date(dp.ts).toISOString().slice(0, 10), v: Number(dp.total) }))
+                  .filter((p) => p.d && p.v > 0)
+                out[key] = spliceTailShape(shape, tail, closeDate)
+              }
+            }
+          }
         } catch (e) {
           out[key] = []
         }

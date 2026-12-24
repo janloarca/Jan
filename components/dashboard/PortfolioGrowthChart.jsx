@@ -18,6 +18,7 @@ import { computeTWRSeries, computeAnchoredReturnSeries, computeAnchoredMWRSeries
 import { authFetch, safeJson } from '@/lib/authFetch'
 import { dropLedgerSupersededFlows, ledgerKeyOf, isLedgerFlow } from '@/lib/ledgerFlows'
 import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTickIndices } from '@/lib/ledgerSeries'
+import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
 import { useEdgeFade } from '@/hooks/useEdgeFade'
@@ -677,6 +678,43 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           // puede ser de ayer, y anclar ahí dejaba la ventana un día atrás.
           const { open, close } = currentOrLastSession(Date.now())
           pts = pts.filter(dp => dp.ts >= open && dp.ts <= close)
+        }
+        // 24 dic 2026. Tramo vivo con las cantidades del último cierre guardado
+        // del broker (lib/ledgerTailHoldings.js), igual que el desglose del YTD.
+        // Si los lotes no permiten reconstruirlas, o no cambiaron, se queda la
+        // forma de siempre (cantidad de hoy × cierre).
+        if (reconciledInst && pts.length > 0) {
+          try {
+            const acctKey = ledgerKeyOf(scopedItems)
+            const closeDate = lastStoredClose(acctKey && ledgerAccounts ? ledgerAccounts[acctKey]?.nav : null, new Date().toISOString().slice(0, 10))
+            const held = closeDate ? holdingsAtClose({ items, lots, accountKey: acctKey, closeDate }) : null
+            const tailItems = held && held.changed ? tailShapeItems(reconciledShapeItems(chartItems.map((it) => {
+              const cur = it._originalCurrency || it.currency || 'USD'
+              const toUSD = (p) => convert ? convert(p || 0, cur, 'USD') : (p || 0)
+              return {
+                id: it.id, symbol: it.symbol, type: it.type, quantity: it.quantity,
+                currentPrice: toUSD(it._originalPrice ?? it.currentPrice),
+                purchasePrice: toUSD(it._originalPurchasePrice ?? it.purchasePrice),
+                currency: 'USD', acquisitionDate: it.acquisitionDate,
+              }
+            })), held) : null
+            if (tailItems) {
+              const res2 = await authFetch('/api/prices/portfolio-history', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: tailItems, period: '6M' }),
+              })
+              if (res2.ok) {
+                const data2 = await safeJson(res2)
+                if (!mountedRef.current || gen !== fetchGenRef.current) return
+                let tail = (data2?.dataPoints || []).map((dp) => ({ d: new Date(dp.ts).toISOString().slice(0, 10), v: Number(dp.total), ts: dp.ts }))
+                if (baseCurrency !== 'USD' && convert) tail = tail.map((p) => ({ ...p, v: convert(p.v, 'USD', baseCurrency) }))
+                const todayShape = pts.map((dp) => ({ d: new Date(dp.ts).toISOString().slice(0, 10), v: Number(dp.total), ts: dp.ts }))
+                const spliced = spliceTailShape(todayShape, tail.filter((p) => p.v > 0), closeDate)
+                pts = spliced.map((p) => ({ ts: p.ts, total: p.v }))
+              }
+            }
+          } catch (e) { /* se queda la forma de siempre */ }
         }
         setDataPoints(pts)
         if (reconciledInst) setShapeFor(shownInst)
