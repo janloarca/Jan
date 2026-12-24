@@ -49,6 +49,7 @@ import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow }
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
+import { correctLedgerAnchor, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
 
@@ -2335,6 +2336,13 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           missingLate = late.filter((it) => !Number.isFinite(startByKey[it.id])).length
         }
       }
+      // 24 dic 2026 (local): ancla backfill NO compuesta cuya parte de una
+      // cuenta conciliada por archivo no es el NAV del broker ese día. Se
+      // corrige solo la copia que lee el YTD (lib/ledgerAnchorYtd.js).
+      if (bestSnap && settings?.ledgerAccounts) {
+        const fixed = correctLedgerAnchor(bestSnap, settings.ledgerAccounts)
+        if (fixed.changed) bestSnap = fixed.doc
+      }
       if (bestSnap) {
         // FASE LU: el ancla del año en SOLO-ACTIVOS. El campo lleva ahí
         // desde siempre (el escritor diario y el backfill guardan
@@ -2494,6 +2502,11 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     {
       const { flows, dropped } = flowsAfterAnchor(ytdFlows, startTs, convert, baseCurrency)
       ytdFlows = flows
+      // 24 dic 2026 (local): un depósito del ledger del broker que es un
+      // traspaso desde otra cuenta propia no es aporte externo.
+      if (settings?.ledgerAccounts) {
+        ytdFlows = dropInternalLedgerTransfers(ytdFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
+      }
       // Those dropped deposits ARE the capital that created startVal, and they
       // can exceed the value they bought: an opening deposit carries the entry
       // fee (6,098 into a 6,000 bond). That fee belongs in the DENOMINATOR only.
@@ -2557,7 +2570,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // banda, asi que el YTD mas roto se publicaba como +200.00% exacto y
     // encabezaba el ranking (el defecto que FASE JA5 vino a cerrar).
     return { returnYTD: clampedPct, returnYTDRaw: effPct, ytdChange: adjAbs, returnSinceStart, sinceStartDate, ytdCalibrated: calibrated, ytdStartValue: startVal, ytdStartTs: startTs, ytdStartSrc: anchorSrc, ytdFlowsUsed: ytdFlows, ytdStartLate: lateAdd, ytdStartLateByAccount: lateByAccount, ytdAnchorDoc: (anchorDoc && !ytdCalApplied) ? anchorDoc : null, ytdStartMissingLate: anchorDoc ? missingLate : 0, ytdLateToPersist: lateToPersist }
-  }, [ytdEndpoints, jan1Value, jan1Ts, jan1Transactional, totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, accountCalibrations, portfolioItems, settings])
+  }, [ytdEndpoints, jan1Value, jan1Ts, jan1Transactional, totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, accountCalibrations, portfolioItems, settings, transactions])
 
   // FASE RX: guarda UNA vez el arranque medido de los activos tardios (ver el
   // memo de arriba). Fusiona por campo, asi que solo agrega llaves nuevas; una
