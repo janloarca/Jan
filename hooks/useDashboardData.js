@@ -2684,7 +2684,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           // guardado (lib/ledgerTailHoldings.js). Si los lotes no permiten
           // reconstruirlas, o no cambiaron, se queda la forma de siempre.
           const closeDate = lastStoredClose(ledgerAccountsSetting?.[key]?.nav, new Date().toISOString().slice(0, 10))
-          const held = closeDate ? holdingsAtClose({ items: portfolioItems, lots, accountKey: key, closeDate }) : null
+          const held = closeDate ? holdingsAtClose({ items: portfolioItems, lots, accountKey: key, closeDate, periodEnd: ledgerAccountsSetting?.[key]?.periodEnd || null }) : null
           if (held && held.changed && shape.length > 0) {
             const payload = reconciledShapeItems(buildHistoryItemsPayload({ items: acctItems, transactions: viewTransactions, lots, convert }))
             const tailItems = tailShapeItems(payload, held)

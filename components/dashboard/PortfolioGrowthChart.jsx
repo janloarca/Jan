@@ -687,7 +687,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           try {
             const acctKey = ledgerKeyOf(scopedItems)
             const closeDate = lastStoredClose(acctKey && ledgerAccounts ? ledgerAccounts[acctKey]?.nav : null, new Date().toISOString().slice(0, 10))
-            const held = closeDate ? holdingsAtClose({ items, lots, accountKey: acctKey, closeDate }) : null
+            const held = closeDate ? holdingsAtClose({ items, lots, accountKey: acctKey, closeDate, periodEnd: (acctKey && ledgerAccounts ? ledgerAccounts[acctKey]?.periodEnd : null) || null }) : null
             const tailItems = held && held.changed ? tailShapeItems(reconciledShapeItems(chartItems.map((it) => {
               const cur = it._originalCurrency || it.currency || 'USD'
               const toUSD = (p) => convert ? convert(p || 0, cur, 'USD') : (p || 0)
