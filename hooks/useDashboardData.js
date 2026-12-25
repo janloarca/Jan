@@ -47,7 +47,9 @@ import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedB
 import { isScopedView, transactionsForItems } from '@/lib/portfolioScope'
 import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow } from '@/lib/ledgerFlows'
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
+import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
+import { correctLedgerAnchor, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
 
@@ -2334,6 +2336,13 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           missingLate = late.filter((it) => !Number.isFinite(startByKey[it.id])).length
         }
       }
+      // 24 dic 2026 (local): ancla backfill NO compuesta cuya parte de una
+      // cuenta conciliada por archivo no es el NAV del broker ese día. Se
+      // corrige solo la copia que lee el YTD (lib/ledgerAnchorYtd.js).
+      if (bestSnap && settings?.ledgerAccounts) {
+        const fixed = correctLedgerAnchor(bestSnap, settings.ledgerAccounts)
+        if (fixed.changed) bestSnap = fixed.doc
+      }
       if (bestSnap) {
         // FASE LU: el ancla del año en SOLO-ACTIVOS. El campo lleva ahí
         // desde siempre (el escritor diario y el backfill guardan
@@ -2493,6 +2502,11 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     {
       const { flows, dropped } = flowsAfterAnchor(ytdFlows, startTs, convert, baseCurrency)
       ytdFlows = flows
+      // 24 dic 2026 (local): un depósito del ledger del broker que es un
+      // traspaso desde otra cuenta propia no es aporte externo.
+      if (settings?.ledgerAccounts) {
+        ytdFlows = dropInternalLedgerTransfers(ytdFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
+      }
       // Those dropped deposits ARE the capital that created startVal, and they
       // can exceed the value they bought: an opening deposit carries the entry
       // fee (6,098 into a 6,000 bond). That fee belongs in the DENOMINATOR only.
@@ -2556,7 +2570,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // banda, asi que el YTD mas roto se publicaba como +200.00% exacto y
     // encabezaba el ranking (el defecto que FASE JA5 vino a cerrar).
     return { returnYTD: clampedPct, returnYTDRaw: effPct, ytdChange: adjAbs, returnSinceStart, sinceStartDate, ytdCalibrated: calibrated, ytdStartValue: startVal, ytdStartTs: startTs, ytdStartSrc: anchorSrc, ytdFlowsUsed: ytdFlows, ytdStartLate: lateAdd, ytdStartLateByAccount: lateByAccount, ytdAnchorDoc: (anchorDoc && !ytdCalApplied) ? anchorDoc : null, ytdStartMissingLate: anchorDoc ? missingLate : 0, ytdLateToPersist: lateToPersist }
-  }, [ytdEndpoints, jan1Value, jan1Ts, jan1Transactional, totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, accountCalibrations, portfolioItems, settings])
+  }, [ytdEndpoints, jan1Value, jan1Ts, jan1Transactional, totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, accountCalibrations, portfolioItems, settings, transactions])
 
   // FASE RX: guarda UNA vez el arranque medido de los activos tardios (ver el
   // memo de arriba). Fusiona por campo, asi que solo agrega llaves nuevas; una
@@ -2675,9 +2689,33 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           })
           if (!res.ok) { out[key] = []; continue }
           const data = await safeJson(res)
-          out[key] = (data?.dataPoints || [])
+          const shape = (data?.dataPoints || [])
             .map((dp) => ({ d: new Date(dp.ts).toISOString().slice(0, 10), v: Number(dp.total) }))
             .filter((p) => p.d && p.v > 0)
+          out[key] = shape
+          // 24 dic 2026. Tramo vivo con las cantidades del último cierre
+          // guardado (lib/ledgerTailHoldings.js). Si los lotes no permiten
+          // reconstruirlas, o no cambiaron, se queda la forma de siempre.
+          const closeDate = lastStoredClose(ledgerAccountsSetting?.[key]?.nav, new Date().toISOString().slice(0, 10))
+          const held = closeDate ? holdingsAtClose({ items: portfolioItems, lots, accountKey: key, closeDate, periodEnd: ledgerAccountsSetting?.[key]?.periodEnd || null }) : null
+          if (held && held.changed && shape.length > 0) {
+            const payload = reconciledShapeItems(buildHistoryItemsPayload({ items: acctItems, transactions: viewTransactions, lots, convert }))
+            const tailItems = tailShapeItems(payload, held)
+            if (tailItems) {
+              const res2 = await authFetch('/api/prices/portfolio-history', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: tailItems, period: '6M' }),
+              })
+              if (res2.ok) {
+                const data2 = await safeJson(res2)
+                const tail = (data2?.dataPoints || [])
+                  .map((dp) => ({ d: new Date(dp.ts).toISOString().slice(0, 10), v: Number(dp.total) }))
+                  .filter((p) => p.d && p.v > 0)
+                out[key] = spliceTailShape(shape, tail, closeDate)
+              }
+            }
+          }
         } catch (e) {
           out[key] = []
         }
