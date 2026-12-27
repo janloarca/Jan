@@ -9,7 +9,7 @@ import { InfoTip } from '../ui/Tooltip'
 // dashboard, with its own institution pills). This card answers the question that
 // chart does NOT show at a glance: how each institution compares right now —
 // value, share of the portfolio, and gain/loss. No duplicate NAV chart, no fetch.
-export default function InstitutionPerformance({ items, lang, baseCurrency, transactions, convert, ibkrDataComplete }) {
+export default function InstitutionPerformance({ items, lang, baseCurrency, transactions, convert, ibkrDataComplete, accountYtdTwr = null }) {
   const t = (es, en) => (lang === 'es' ? es : en)
 
   const institutions = useMemo(() => {
@@ -56,14 +56,21 @@ export default function InstitutionPerformance({ items, lang, baseCurrency, tran
       map[key].cost += getInvestedCapital(it, incomeReceived.get(it.id), ownYield.get(it.id))
       map[key].income += dividendIncome.get(it.id) || 0
     })
-    return Object.values(map)
-      .map((inst) => {
-        const gainLoss = inst.value - inst.principal + inst.income
-        const gainPct = inst.cost > 0 ? (gainLoss / inst.cost) * 100 : null
-        return { ...inst, gainLoss, gainPct }
+    return Object.entries(map)
+      .map(([key, inst]) => {
+        const ytdEntry = accountYtdTwr ? accountYtdTwr[key] : null
+        const costGainLoss = inst.value - inst.principal + inst.income
+        const costGainPct = inst.cost > 0 ? (costGainLoss / inst.cost) * 100 : null
+        const useYtdTwr = ytdEntry != null && Number.isFinite(ytdEntry.pct)
+        return {
+          ...inst,
+          gainLoss: useYtdTwr && Number.isFinite(ytdEntry.gain) ? ytdEntry.gain : costGainLoss,
+          gainPct: useYtdTwr ? ytdEntry.pct : costGainPct,
+          returnBasis: useYtdTwr ? 'ytd_twr' : 'cost',
+        }
       })
       .sort((a, b) => b.value - a.value)
-  }, [items, lang, transactions, convert, baseCurrency])
+  }, [items, lang, transactions, convert, baseCurrency, accountYtdTwr])
 
   const allTotal = useMemo(
     () => institutions.reduce((s, inst) => s + inst.value, 0),

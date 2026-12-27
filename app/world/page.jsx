@@ -50,11 +50,17 @@ export default function WorldPage() {
 
   // ratesLoading gatea igual que en Costos: sin tasas, convert es 1:1 y el
   // tamaño de cada edificio saldría de montos sin convertir.
-  const { portfolioItems, baseCurrency, settings, dataLoading, ratesLoading, transactions, convert } =
+  const { portfolioItems, baseCurrency, settings, dataLoading, ratesLoading, transactions, convert, returnYTD, ytdChange, accountYtdTwr } =
     useDashboardData({ user, lang, activePortfolio: '__all__' })
 
   const t = useCallback((es, en) => (lang === 'es' ? es : en), [lang])
-  const world = useMemo(() => buildWorld(portfolioItems || [], { lang, perf: { transactions: transactions || [], convert, baseCurrency } }), [portfolioItems, lang, transactions, convert, baseCurrency])
+  const world = useMemo(() => buildWorld(portfolioItems || [], {
+    lang,
+    perf: { transactions: transactions || [], convert, baseCurrency },
+    portfolioReturnYtd: returnYTD,
+    portfolioYtdGain: ytdChange,
+    accountYtdTwr,
+  }), [portfolioItems, lang, transactions, convert, baseCurrency, returnYTD, ytdChange, accountYtdTwr])
 
   if (authLoading || (user && (dataLoading || ratesLoading))) {
     return (

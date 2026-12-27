@@ -20,6 +20,7 @@ import { dropLedgerSupersededFlows, ledgerKeyOf, isLedgerFlow } from '@/lib/ledg
 import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTickIndices } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { chartFlowsForHeaderYtd } from '@/lib/ledgerAnchorYtd'
+import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
 import { useEdgeFade } from '@/hooks/useEdgeFade'
@@ -143,7 +144,7 @@ function buildGeometry(values, mode, height, width, pad, extraSeries, timestamps
 // sintéticos de calibración, que no existen en Firestore y hacen que fechas sin
 // dato real se lean como cubiertas. Sin estos props el comportamiento es el de
 // antes.
-export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots, transactions: transactionsProp, lang, convert, baseCurrency, onSaveSnapshot, ibkrSyncSummary = null, onImportBroker = null, repairItems = null, repairSnapshots = null, onMigrateNav = null, dayChange = null, ytdStartTs = null, ytdStartValue = null, ledgerAccounts = null }) {
+export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots, transactions: transactionsProp, lang, convert, baseCurrency, onSaveSnapshot, ibkrSyncSummary = null, onImportBroker = null, repairItems = null, repairSnapshots = null, onMigrateNav = null, dayChange = null, ytdStartTs = null, ytdStartValue = null, ledgerAccounts = null, returnYTD = null, returnMTD = null }) {
   // ⛔ FASE LU (extensión de la superficie congelada D, decisión del usuario,
   // 28 ago 2026): la gráfica mide tus ACTIVOS. La deuda no es una inversión,
   // así que sale del universo entero de esta card: de la línea, de los chips
@@ -2185,8 +2186,35 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   // los retornos mensuales; el resto corta en los flujos y usa la serie
   // calibrada donde el mes no cae entero. El monto ($) sigue siendo el de
   // computeWindowGrowth: ganancia sin contar aportes.
-  const ledgerTwr = ledgerMode && !useCardDay && ledgerPack?.twr?.pct != null ? ledgerPack.twr : null
-  const growthPct = useCardDay ? dayChange.pct : (ledgerTwr ? ledgerTwr.pct : windowGrowth.growthPct)
+  const ledgerTailPending = ledgerMode && !useCardDay && isLedgerTailPending({
+    ledgerAccount,
+    loading,
+    shapeFor,
+    shownInst,
+    scopedItems,
+  })
+  const ledgerTwr = ledgerMode && !useCardDay && !ledgerTailPending && ledgerPack?.twr?.pct != null ? ledgerPack.twr : null
+  const seriesTwr = !useCardDay && !ledgerMode
+    ? (shownInst === 'ALL' && period === 'YTD' && returnYTD != null && isFinite(returnYTD)
+      ? returnYTD
+      : shownInst === 'ALL' && period === 'MTD' && returnMTD != null && isFinite(returnMTD)
+      ? returnMTD
+      : computeSeriesTWR({
+          series: chartData,
+          transactions: returnTransactions,
+          items: scopedItems,
+          convert,
+          baseCurrency,
+          feeAddbackTotal: entryFeesInScope,
+        })?.pct ?? null)
+    : null
+  const growthPct = useCardDay
+    ? dayChange.pct
+    : ledgerTailPending
+    ? null
+    : ledgerTwr
+    ? ledgerTwr.pct
+    : (seriesTwr != null && isFinite(seriesTwr) ? seriesTwr : windowGrowth.growthPct)
   const displayAbs = useCardDay ? dayChange.abs : windowGrowth.displayAbs
   const { newCapitalPrincipal } = windowGrowth
   const lastReturn = activeReturnData.length > 0 ? activeReturnData[activeReturnData.length - 1] : 0
@@ -2489,7 +2517,9 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
             <span className="font-mono tabular-nums"
               title={t('Cambio del valor en este periodo, sin contar aportes. El YTD del encabezado pondera los aportes por tiempo, por eso el % puede diferir.', 'Change in value over this period, net of contributions. The header YTD weights contributions by time, so the % can differ.')}>
               {displayAbs >= 0 ? '+' : ''}{formatCurrency(displayAbs)}
-              {growthPct != null && ` (${growthPct >= 0 ? '+' : ''}${growthPct.toFixed(2)}%${ledgerTwr ? ' TWR' : ''})`}
+              {ledgerTailPending
+                ? ` (${t('calculando TWR…', 'calculating TWR…')})`
+                : growthPct != null && ` (${growthPct >= 0 ? '+' : ''}${growthPct.toFixed(2)}%${!useCardDay ? ' TWR' : ''})`}
             </span>
             {/* Never claim "this year" when the measured window starts at the first
                 real data point instead of January. */}
