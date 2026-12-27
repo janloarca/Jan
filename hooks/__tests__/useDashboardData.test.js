@@ -492,7 +492,7 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
     const today = new Date().toISOString().slice(0, 10)
     const { unmount } = setup({
       ...base,
-      firestore: { items: enriched, settings: { _lastFriendsPublish: today } },
+      firestore: { items: enriched, settings: { _lastFriendsPublish: today, _lastFriendsPublishVersion: 2 } },
     })
     await act(async () => {})
     expect(friendsCalls()).toHaveLength(0)

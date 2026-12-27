@@ -219,7 +219,7 @@ export default function AssetAllocation({ items, lang, transactions, convert, ba
         <span>{t('Peso', 'Weight')}</span>
         <span className="text-right">{t('Valor', 'Value')}</span>
         <span className="text-right">{t('Ganancia', 'Gain')}</span>
-        <span className="text-right">{t('Retorno', 'Return')}</span>
+        <span className="text-right">{view === 'institution' ? t('YTD (TWR)', 'YTD (TWR)') : t('vs costo', 'vs cost')}</span>
       </div>
 
       <div>

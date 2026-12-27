@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'rea
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useDashboardData } from '@/hooks/useDashboardData'
 import { authFetch, safeJson } from '@/lib/authFetch'
-import { buildPublishStats, publishIdentity, publishDayKey, hasSomethingToPublish, publishBlockedBy } from '@/lib/friendsPublish'
+import { buildPublishStats, publishIdentity, publishDayKey, hasSomethingToPublish, publishBlockedBy, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
 import { hasDemoData } from '@/lib/demoData'
 import { toastStyleFor, toastIconFor } from '@/lib/toastStyle'
 import PageShell, { PageTitle } from '@/components/PageShell'
@@ -327,14 +327,15 @@ function FriendsPageInner() {
       // mismo. Es best-effort a propósito (un fallo del guardado no puede hacer
       // fallar una publicación que YA salió bien): en el peor caso hay una
       // escritura de más.
-      saveSettings({ _lastFriendsPublish: publishDayKey(), _lastFriendsPublishAt: new Date().toISOString() }).catch(() => {})
+      saveSettings({ _lastFriendsPublish: publishDayKey(), _lastFriendsPublishAt: new Date().toISOString(), _lastFriendsPublishVersion: PUBLISH_SCHEMA_VERSION }).catch(() => {})
       await refresh()
+      reloadGlobal()
       return true
     } catch (e) {
       flash(e.message, 'warn')
       return false
     }
-  }, [api, myStats, enrichedItems, friendsDisabled, publishBlocked, displayName, avatar, refresh, flash, saveSettings, t])
+  }, [api, myStats, enrichedItems, friendsDisabled, publishBlocked, displayName, avatar, refresh, reloadGlobal, flash, saveSettings, t])
 
   const doSync = useCallback((opts) => {
     if (syncInflightRef.current) return syncInflightRef.current
@@ -349,37 +350,27 @@ function FriendsPageInner() {
     try { await doSync(); reloadGlobal() } finally { setRefreshing(false) }
   }, [doSync, reloadGlobal])
 
+  // Carga los grupos en cuanto el usuario está listo, sin esperar a que
+  // abran las compuertas de publicación: antes `groups` se quedaba en null
+  // mostrando un bloque de carga vacío entre la tarjeta y el ranking global.
+  useEffect(() => {
+    if (!user || dataLoading || friendsDisabled) return
+    refresh()
+  }, [user, dataLoading, friendsDisabled, refresh])
+
   useEffect(() => {
     if (syncedRef.current) return
-    if (!user || dataLoading) return
-    // Apagado: ni publicar ni cargar grupos (la pantalla muestra el aviso de
-    // reactivar y nada más). El ref NO se marca: al reactivar debe reintentar.
-    if (friendsDisabled) return
-    // La regla de "¿hay algo que publicar?" también es compartida: el tablero
-    // la evalúa sobre los mismos datos, y con dos copias una cartera podía
-    // contar como vacía en una superficie y no en la otra.
-    if (!hasSomethingToPublish({ stats: myStats, enrichedItems })) {
-      // Sin nada que publicar (cartera vacía). Se cargan los grupos igual para
-      // que la pantalla no quede en blanco, pero NO se marca el ref: si más
-      // adelante hay datos, esto tiene que volver a intentarlo.
-      refresh()
-      return
-    }
-    // El ref se marca DESPUÉS de que la publicación salga bien. Antes se
-    // marcaba antes del await y `doSync` se tragaba su propio error, así que
-    // una primera publicación fallida quedaba trabada el resto de la sesión sin
-    // ningún reintento.
-    // Silencioso: el mount no es un toque del usuario, y un aviso de "estamos
-    // calculando" al entrar a la pantalla sería ruido sobre algo que se resuelve
-    // solo en segundos. El ref no se marca si no publicó, así que reintenta en
-    // cuanto las compuertas se abren.
-    // Tras un fallo no se reintenta antes de 60 s: este efecto se re-ejecuta con
-    // cada cambio de precios y, con el servidor caído por cuota, cada reintento
-    // gastaba más cuota.
+    if (!user || dataLoading || friendsDisabled) return
+    // Esperar a que las compuertas abran SIN disparar el throttle de 60 s:
+    // antes se estampaba lastSyncTryRef mientras publishBlocked era true y el
+    // auto-sync quedaba bloqueado un minuto entero (dejando el ranking global
+    // desactualizado frente a la tarjeta).
+    if (publishBlocked) return
+    if (!hasSomethingToPublish({ stats: myStats, enrichedItems })) return
     if (Date.now() - lastSyncTryRef.current < 60000) return
     lastSyncTryRef.current = Date.now()
     doSync({ silent: true }).then((ok) => { if (ok) syncedRef.current = true })
-  }, [user, dataLoading, publishBlocked, friendsDisabled, myStats, enrichedItems, doSync, refresh])
+  }, [user, dataLoading, publishBlocked, friendsDisabled, myStats, enrichedItems, doSync])
 
   const handleUpdate = useCallback(async () => {
     setBusy(true)

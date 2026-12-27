@@ -1747,8 +1747,8 @@ export default function DashboardPage() {
             heroPending ? (
             <NetWorthCard
               updating
-              netWorth={cachedHero.netWorth} returnYTD={cachedHero.returnYTD} ytdChange={cachedHero.ytdChange}
-              dailyChange={cachedHero.dailyChange} convert={convert}
+              netWorth={cachedHero.netWorth} returnYTD={null} ytdChange={null}
+              dailyChange={null} convert={convert}
               lang={lang} items={[]} cashTotal={null}
             />
             ) : (
