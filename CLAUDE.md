@@ -47,6 +47,8 @@ merge, igual que siempre.
 
 ## Pendientes
 
+- [x] **Landing corta bilingüe (27 dic 2026).** La página pública pasa al diseño mínimo aprobado: selector EN | ES, hero, cuatro modos de una línea, una línea de privacidad y pie. El idioma elegido se guarda en `chispudo-lang` y el login lo lee. Español en tú, no voseo. Colores de la tarjeta en la paleta cálida.
+
 - [x] **Restos chicos de la identidad anterior (27 dic 2026).** OG, correos, login, landing, loader/pull-to-refresh, fallbacks de modales/error, manifest maskable, plurales y rótulos de subtipo. Sin tocar lógica de negocio. El manual `brand/` queda como archivo histórico del rayo.
 
 - [x] **El inicio de 1S/1M/3M/1A ya no retrocede un día hábil (FASE SN, corrección).** Con el último cierre en el 19 nov, la gráfica mostraba 11 nov, 16 oct, 18 ago y 17 nov 2025. Un día que ya tiene cierre ancla EN ese cierre; solo un sábado, domingo o feriado sin punto en la serie retrocede al hábil anterior. La fecha se lee del texto o en UTC (un Date a medianoche UTC ya no se parte con `String(date)` y en Guatemala no cae en el día anterior), y el punto de la gráfica va a mediodía UTC para que la etiqueta local no retroceda. Con E = 19 nov 2026 otra vez: 12 nov, 19 oct, 19 ago, 18 nov 2025. HOY, MES, AÑO, TODO y la fórmula del TWR no cambian.
