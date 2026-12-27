@@ -25,10 +25,15 @@ export default function BenchmarkComparison({ benchmarkReturn, portfolioReturn, 
   const [scope, setScope] = useState('investable')
   const investable = hasHome && scope === 'investable'
 
-  const twr = useMemo(
+  const computedTwr = useMemo(
     () => benchmarkTwrYtd({ snapshots, transactions, items, convert, baseCurrency, investable, computePeriodicReturns }),
     [investable, snapshots, transactions, convert, baseCurrency, items],
   )
+  // Unificación TWR: en alcance "Todo", usa exactamente el mismo returnYTD
+  // (TWR) del encabezado para que Patrimonio y Benchmark nunca discrepen.
+  const twr = !investable && portfolioReturn != null && isFinite(portfolioReturn)
+    ? portfolioReturn
+    : computedTwr
 
   if (benchmarkReturn == null || !isFinite(benchmarkReturn)) return (
     <div className="text-center py-2">
@@ -36,7 +41,6 @@ export default function BenchmarkComparison({ benchmarkReturn, portfolioReturn, 
     </div>
   )
 
-  const mwr = portfolioReturn != null && isFinite(portfolioReturn) && Math.abs(portfolioReturn) <= 200 && !investable ? portfolioReturn : null
   const delta = twr != null ? twr - benchmarkReturn : null
 
   return (
@@ -60,13 +64,7 @@ export default function BenchmarkComparison({ benchmarkReturn, portfolioReturn, 
           </span>
           <span className="font-mono tabular-nums font-semibold" style={{ color: twr == null ? 'var(--text-muted)' : tone(twr) }}>{twr == null ? '-' : fmt(twr)}</span>
         </div>
-        <div className="flex items-center justify-between">
-          <span style={{ color: 'var(--text-secondary)' }}>
-            {t('Tu TIR aprox. (ponderada por dinero)', 'Your IRR approx. (money-weighted)')}
-            <InfoTip text={t('Modified Dietz, el retorno del encabezado: pondera cada aporte por el tiempo que estuvo invertido, así que el momento de tus aportes sí cuenta.', 'Modified Dietz, the headline return: weights each contribution by how long it was invested, so the timing of your contributions counts.')} />
-          </span>
-          <span className="font-mono tabular-nums font-semibold" style={{ color: mwr == null ? 'var(--text-muted)' : tone(mwr) }}>{mwr == null ? '-' : fmt(mwr)}</span>
-        </div>
+
         <div className="flex items-center justify-between">
           <span style={{ color: 'var(--text-secondary)' }}>{name} <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('(retorno de precio, sin dividendos)', '(price return, no dividends)')}</span></span>
           <span className="font-mono tabular-nums font-semibold" style={{ color: tone(benchmarkReturn) }}>{fmt(benchmarkReturn)}</span>

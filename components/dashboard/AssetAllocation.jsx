@@ -29,7 +29,7 @@ function maturityBucketKey(it) {
   return 'over3y'
 }
 
-export default function AssetAllocation({ items, lang, transactions, convert, baseCurrency, ibkrDataComplete, embedded = false }) {
+export default function AssetAllocation({ items, lang, transactions, convert, baseCurrency, ibkrDataComplete, accountYtdTwr = null, embedded = false }) {
   const [view, setView] = usePersistedState('card-alloc-view', 'type',
     ['type', 'institution', 'sector', 'returnType', 'geography', 'currency', 'maturity'])
 
@@ -101,27 +101,32 @@ export default function AssetAllocation({ items, lang, transactions, convert, ba
       if (view === 'maturity') orderByGroup[key] = MATURITY_BUCKETS[maturityBucketKey(it)].order
       total += val
     })
+    const normKey = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase()
     return Object.entries(byGroup)
       .filter(([, value]) => Math.abs(value) > 0.01)
-      .map(([name, value], i) => ({
-        name,
-        value,
-        pct: total > 0 ? (value / total) * 100 : 0,
-        returnPct: costByGroup[name] > 0 ? ((gainByGroup[name] || 0) / costByGroup[name]) * 100 : null,
-        // Solo presentación: la ganancia en dinero ya se acumulaba arriba para
-        // calcular returnPct; acá se muestra tal cual, sin recalcular nada.
-        gain: gainByGroup[name] || 0,
-        count: countByGroup[name] || 0,
-        hasIbkr: !!ibkrByGroup[name],
-        order: orderByGroup[name] || 0,
-        color: view === 'type' ? (TYPE_COLORS[name]?.bg || CHART_PALETTE[i % CHART_PALETTE.length])
-             : view === 'returnType' ? (INVESTMENT_CLASS_META[name]?.color || CHART_PALETTE[i % CHART_PALETTE.length])
-             : CHART_PALETTE[i % CHART_PALETTE.length],
-      }))
+      .map(([name, value], i) => {
+        const ytdEntry = view === 'institution' && accountYtdTwr ? accountYtdTwr[normKey(name)] : null
+        const costReturnPct = costByGroup[name] > 0 ? ((gainByGroup[name] || 0) / costByGroup[name]) * 100 : null
+        const useYtdTwr = ytdEntry != null && Number.isFinite(ytdEntry.pct)
+        return {
+          name,
+          value,
+          pct: total > 0 ? (value / total) * 100 : 0,
+          returnPct: useYtdTwr ? ytdEntry.pct : costReturnPct,
+          returnBasis: useYtdTwr ? 'ytd_twr' : 'cost',
+          gain: useYtdTwr && Number.isFinite(ytdEntry.gain) ? ytdEntry.gain : (gainByGroup[name] || 0),
+          count: countByGroup[name] || 0,
+          hasIbkr: !!ibkrByGroup[name],
+          order: orderByGroup[name] || 0,
+          color: view === 'type' ? (TYPE_COLORS[name]?.bg || CHART_PALETTE[i % CHART_PALETTE.length])
+               : view === 'returnType' ? (INVESTMENT_CLASS_META[name]?.color || CHART_PALETTE[i % CHART_PALETTE.length])
+               : CHART_PALETTE[i % CHART_PALETTE.length],
+        }
+      })
       // Every view except "maturity" leaves order at 0, so this falls through
       // to the value sort those views have always used.
       .sort((a, b) => (a.order !== b.order ? a.order - b.order : b.value - a.value))
-  }, [items, view, lang, transactions, convert, baseCurrency])
+  }, [items, view, lang, transactions, convert, baseCurrency, accountYtdTwr])
 
   const totalValue = useMemo(() => items.reduce((s, it) => {
     if (it.isDebt || isExcludedFromNetWorth(it)) return s

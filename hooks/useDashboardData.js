@@ -49,6 +49,7 @@ import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow }
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
+import { computePortfolioWindowTWR, computeReconciledAccountTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
 import { correctLedgerAnchor, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
@@ -2545,8 +2546,28 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // the base is just re-dividing the same gain. This is the one place the
     // headline can be made to agree, to the decimal, with AssetAllocation and
     // InstitutionPerformance, which have always divided by all-in cost.
+    // Unificación TWR (autorizada por el usuario el 27 dic 2026): todos los
+    // porcentajes de rendimiento del mismo período usan TWR encadenado sobre
+    // sub-períodos (lib/twrEngine.js), igual que IBKR. Con solo 2 puntos
+    // (ancla + hoy) coincide con Dietz + ajuste de comisión de entrada.
+    const twrYtd = computePortfolioWindowTWR({
+      snapshots: augmentedSnapshots,
+      startTs,
+      startValue: startVal,
+      endTs: endTsNow,
+      endValue: totalAssets,
+      transactions: ytdFlows,
+      items: portfolioItems,
+      convert,
+      baseCurrency,
+      convertSnapshot,
+      feeAddbackTotal: feeAddback,
+      costBaseOverride: ytdCostBase,
+    })
     let effPct
-    if (ytdCostBase > 0 && startVal > 0) {
+    if (twrYtd != null && isFinite(twrYtd.pct)) {
+      effPct = twrYtd.pct
+    } else if (ytdCostBase > 0 && startVal > 0) {
       effPct = (adjAbs / ytdCostBase) * 100
     } else if (feeAddback > 0 && isFinite(weightedCapital) && Math.abs(weightedCapital) > 0.01) {
       const p = (adjAbs / weightedCapital) * 100
@@ -3404,9 +3425,23 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       (REAL_SNAPSHOT_SOURCES.includes(anchor._source) || anchor._transactional) ? assetTransactions : assetDietzTransactions,
       startTs, convert, baseCurrency,
     ).flows
+    const endTsMtd = Date.now()
+    const twrMtd = computePortfolioWindowTWR({
+      snapshots: augmentedSnapshots,
+      startTs,
+      startValue: startVal,
+      endTs: endTsMtd,
+      endValue: totalAssets,
+      transactions: mtdFlows,
+      items: portfolioItems,
+      convert,
+      baseCurrency,
+      convertSnapshot,
+    })
+    if (twrMtd != null && isFinite(twrMtd.pct)) return twrMtd.pct
     const { pct } = computeModifiedDietz({
       startValue: startVal, endValue: totalAssets,
-      startTs, endTs: Date.now(),
+      startTs, endTs: endTsMtd,
       transactions: mtdFlows,
       convert, baseCurrency,
     })
@@ -3421,12 +3456,34 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     [returnMTDRaw]
   )
 
-  // IBKR-only returns (Modified Dietz over the raw broker NAV + broker flows) for
-  // the Friends "IBKR only" leaderboard scope. Uses RAW snapshots (not augmented,
-  // which mix in manual assets). Null until the user has IBKR snapshots + flows.
-  const ibkrReturns = useMemo(
-    () => computeScopedReturns({ snapshots, items: enrichedItems, transactions, source: 'ibkr', convert, baseCurrency, nowTs: Date.now() }),
-    [snapshots, enrichedItems, transactions, convert, baseCurrency]
+  // IBKR-only returns for the Friends "IBKR only" leaderboard scope.
+  // Si la cuenta IBKR está conciliada (settings.ledgerAccounts), usa el MISMO
+  // TWR conciliado que la gráfica y el desglose YTD (lib/twrEngine.js).
+  const ibkrReturns = useMemo(() => {
+    const baseScoped = computeScopedReturns({ snapshots, items: enrichedItems, transactions, source: 'ibkr', convert, baseCurrency, nowTs: Date.now() })
+    const la = ledgerAccountsSetting
+    if (!la) return baseScoped
+    const ibkrItems = (enrichedItems || []).filter((it) => it && !it.isDebt && !isExcludedFromNetWorth(it) && it._source === 'ibkr' && it._ledgerAccount && la[String(it._ledgerAccount)])
+    if (ibkrItems.length === 0) return baseScoped
+    const key = String(ibkrItems[0]._ledgerAccount)
+    const acct = la[key]
+    const liveEnd = ibkrItems.reduce((s, it) => s + getItemValue(it), 0)
+    const today = new Date().toISOString().slice(0, 10)
+    const daily = ledgerShapeByKey[key] || []
+    const ytdRec = computeReconciledAccountTWR({ ledgerAccount: acct, ledgerKey: key, transactions, daily, period: 'YTD', today, endValue: liveEnd > 0 ? liveEnd : null, convert, baseCurrency })
+    const mtdRec = computeReconciledAccountTWR({ ledgerAccount: acct, ledgerKey: key, transactions, daily, period: 'MTD', today, endValue: liveEnd > 0 ? liveEnd : null, convert, baseCurrency })
+    return {
+      ytd: ytdRec?.pct ?? baseScoped.ytd,
+      mtd: mtdRec?.pct ?? baseScoped.mtd,
+      day: baseScoped.day,
+    }
+  }, [snapshots, enrichedItems, transactions, convert, baseCurrency, ledgerAccountsSetting, ledgerShapeByKey])
+
+  // Mapa canónico { [accountKey]: { pct, gain, source } } de YTD TWR por cuenta
+  // para alinear Desglose YTD, Asignación por Institución y Mundo.
+  const accountYtdTwr = useMemo(
+    () => buildAccountYtdTwrMap({ ytdBreakdown }),
+    [ytdBreakdown]
   )
 
   // ⛔ Publicar a Amigos una vez por día, desde el TABLERO.
@@ -4410,7 +4467,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
 
     // Computed values
     baseCurrency, netWorth, totalAssets, dailyChange, yearlyChange,
-    returnYTD, returnYTDRaw, ytdChange, returnSinceStart, sinceStartDate, returnMTD, returnMTDRaw, ytdCalibrated, ytdBreakdown, ytdBreakdownReason, ytdBreakdownDetail, ytdBreakdownTerms, ytdDegradedAccounts, ytdResolved, historyBusy, assetTransactions,
+    returnYTD, returnYTDRaw, ytdChange, returnSinceStart, sinceStartDate, returnMTD, returnMTDRaw, ytdCalibrated, ytdBreakdown, ytdBreakdownReason, ytdBreakdownDetail, ytdBreakdownTerms, ytdDegradedAccounts, ytdResolved, accountYtdTwr, historyBusy, assetTransactions,
     // El valor con el que arrancó el año, o sea contra QUÉ se midió returnYTD.
     // Adición pura: ya se calculaba acá dentro (alimenta el desglose por
     // cuenta) y solo faltaba exponerlo. Lo consume la card de invertido por

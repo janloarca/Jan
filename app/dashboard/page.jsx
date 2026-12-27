@@ -383,7 +383,7 @@ export default function DashboardPage() {
     ratesLoading, ratesError, ratesUpdate, ratesStale, ytdResolved, historyBusy,
     handleRefresh,
     baseCurrency, netWorth, totalAssets, dailyChange, yearlyChange,
-    returnYTD, ytdChange, ytdStartValue, ytdStartTs, ytdStartSrc, ytdStartLate, ytdStartMissingLate, ytdCalIgnored, ytdAnchorIgnored, returnSinceStart, sinceStartDate, ytdCalibrated, ytdBreakdown, ytdBreakdownReason, ytdBreakdownDetail,
+    returnYTD, returnMTD, ytdChange, ytdStartValue, ytdStartTs, ytdStartSrc, ytdStartLate, ytdStartMissingLate, ytdCalIgnored, ytdAnchorIgnored, returnSinceStart, sinceStartDate, ytdCalibrated, ytdBreakdown, ytdBreakdownReason, ytdBreakdownDetail, accountYtdTwr,
     annualDividends, estimatedAnnualIncome, incomeVerification, incomeProjections,
     netContributions, contributionsSummary, cashTotal, riskMetrics, insights, dataAge, contributionWarning, ytdDegradedAccounts, assetTransactions,
     brokerCompletionState, ibkrDataComplete, inferredFlowCandidates, inferredFlowReconciliation, ibkrReconciliation, acceptInferredFlow, dismissInferredFlow,
@@ -1783,7 +1783,7 @@ export default function DashboardPage() {
 
           {QUICK_ACTIONS_CARD_ENABLED && <CardBoundary id="ACT-01-M" className="lg:hidden">{quickActions}</CardBoundary>}
 
-          <CardBoundary id="OR-01"><PortfolioGrowthChart ytdStartTs={scopedView ? null : ytdStartTs} ytdStartValue={scopedView ? null : ytdStartValue} items={portfolioItems} lots={lots} snapshots={chartSnapshots} transactions={viewTransactions} lang={lang} convert={convert} baseCurrency={baseCurrency} onSaveSnapshot={saveSnapshot} ibkrSyncSummary={ibkrSyncSummary} onImportBroker={handleOpenImport} repairItems={enrichedItems} repairSnapshots={snapshots} onMigrateNav={migrateMisplacedNav} dayChange={dailyChange} ledgerAccounts={settings?.ledgerAccounts || null} /></CardBoundary>
+          <CardBoundary id="OR-01"><PortfolioGrowthChart ytdStartTs={scopedView ? null : ytdStartTs} ytdStartValue={scopedView ? null : ytdStartValue} returnYTD={scopedView ? null : returnYTD} returnMTD={scopedView ? null : returnMTD} items={portfolioItems} lots={lots} snapshots={chartSnapshots} transactions={viewTransactions} lang={lang} convert={convert} baseCurrency={baseCurrency} onSaveSnapshot={saveSnapshot} ibkrSyncSummary={ibkrSyncSummary} onImportBroker={handleOpenImport} repairItems={enrichedItems} repairSnapshots={snapshots} onMigrateNav={migrateMisplacedNav} dayChange={dailyChange} ledgerAccounts={settings?.ledgerAccounts || null} /></CardBoundary>
         </div>
         </ErrorBoundary>
 
@@ -1873,7 +1873,7 @@ export default function DashboardPage() {
                   lang={lang}
                   sections={[
                     { key: 'allocation', label: lang === 'es' ? 'Asignación' : 'Allocation', node: (
-                      <CardBoundary id="OR-02" className="min-w-0"><AssetAllocation embedded items={portfolioItems} lang={lang} transactions={transactions} convert={convert} baseCurrency={baseCurrency} ibkrDataComplete={brokersOn ? ibkrDataComplete : null} /></CardBoundary>
+                      <CardBoundary id="OR-02" className="min-w-0"><AssetAllocation embedded items={portfolioItems} lang={lang} transactions={transactions} convert={convert} baseCurrency={baseCurrency} ibkrDataComplete={brokersOn ? ibkrDataComplete : null} accountYtdTwr={accountYtdTwr} /></CardBoundary>
                     ) },
                     { key: 'analysis', label: lang === 'es' ? 'Análisis' : 'Analysis', node: (
                       <CardBoundary id="AN-00" className="min-w-0">
