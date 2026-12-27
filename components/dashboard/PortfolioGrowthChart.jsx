@@ -2737,7 +2737,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                 the gridline) so the two never collide ("-1.20%" over "0%"). */}
             {/* Rótulo de unidad: la moneda (o el "%") se dice una vez, arriba del
                 eje, en vez de repetirse en cada marca. */}
-            <text x={0} y={11} textAnchor="start" fill="var(--text-muted)" fontSize="10" fontWeight="600">
+            <text x={0} y={11} textAnchor="start" fill="var(--text-muted)" fontSize="10" fontWeight="600" className="font-mono">
               {isPerf ? '%' : (baseCurrency || 'USD')}
             </text>
 
@@ -2747,7 +2747,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                 <g key={i}>
                   <line x1={pad.left} y1={tk.y} x2={width - pad.right} y2={tk.y} stroke="var(--border-hairline)" strokeDasharray="4 4" strokeOpacity="0.9" />
                   {!collidesWithBaseline && (
-                    <text x={pad.left - 8} y={tk.y + 4} textAnchor="end" fill="var(--text-muted)" fontSize="10"
+                    <text x={pad.left - 8} y={tk.y + 4} textAnchor="end" fill="var(--text-muted)" fontSize="10" className="font-mono"
                       style={{ fontVariantNumeric: 'tabular-nums lining-nums', fontFamily: "'IBM Plex Mono', monospace" }}>
                       {isPerf
                         ? `${tk.val > 0 ? '+' : ''}${tk.val.toFixed(pctDecimals(tk.step))}`
@@ -2939,7 +2939,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
 
             {/* X-axis labels */}
             {resolvedXLabels.map((xl, i) => (
-              <text key={i} x={xl.x} y={chartHeight - 8} textAnchor="middle" fill="var(--text-muted)" fontSize="10">{xl.label}</text>
+              <text key={i} x={xl.x} y={chartHeight - 8} textAnchor="middle" fill="var(--text-muted)" fontSize="10" className="font-mono">{xl.label}</text>
             ))}
 
             {/* Hover crosshair */}

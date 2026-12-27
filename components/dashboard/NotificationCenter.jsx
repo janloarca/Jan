@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect, useRef } from 'react'
-import { Bell, Calendar, BarChart2, TrendingUp, Coins, X } from 'lucide-react'
+import { Bell, Calendar, BarChart2, TrendingUp, Banknote, X } from 'lucide-react'
 import { formatCurrency, getItemPrice, getMaturityInfo } from './utils'
 import { isNotificationSupported, getNotificationPermission, requestNotificationPermission, checkAndNotify } from '@/lib/notifications'
 
@@ -187,7 +187,7 @@ export default function NotificationCenter({ items, transactions, lang, settings
         return (
           <div key={n.id} className="flex items-center gap-2 px-3 py-2 rounded-lg border text-xs"
             style={{ backgroundColor: s.bg, borderColor: s.border, color: s.color }}>
-            {n.icon === 'coins' ? <Coins size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+            {n.icon === 'coins' ? <Banknote size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               : n.icon === 'calendar' ? <Calendar size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               : n.icon === 'chart' ? <BarChart2 size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               : <TrendingUp size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />}

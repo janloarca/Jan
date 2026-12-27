@@ -20,6 +20,7 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
   const t = (es, en) => lang === 'es' ? es : en
   const pathname = usePathname()
   const inst = useInstitutional()
+  const moreActive = pathname === '/world' || pathname === '/costs'
 
   return (
     <>
@@ -53,9 +54,10 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
             </div>
             <span className="text-micro">{t('Agregar', 'Add')}</span>
           </button>
-          <button onClick={() => { setAddOpen(false); setMoreOpen(!moreOpen) }} aria-label={t('Más opciones', 'More options')} aria-expanded={moreOpen} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: 'var(--text-secondary)' }}>
+          <button onClick={() => { setAddOpen(false); setMoreOpen(!moreOpen) }} aria-label={t('Más opciones', 'More options')} aria-expanded={moreOpen} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: moreActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
             <Menu size={20} strokeWidth={1.5} />
-            <span className="text-micro">{t('Más', 'More')}</span>
+            <span className="text-micro font-medium">{t('Más', 'More')}</span>
+            {moreActive && <span aria-hidden="true" className="w-5 h-[2px] rounded-full mt-0.5" style={{ backgroundColor: 'var(--accent-brand)' }} />}
           </button>
         </nav>
       </div>

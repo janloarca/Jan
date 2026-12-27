@@ -68,10 +68,12 @@ export default function RootLayout({ children }) {
       try { window.__CHISPU_BUILD = '${buildId}'; } catch(e) {}
       try {
         var saved = localStorage.getItem('chispudo-theme');
-        // Default matches the dashboard's default ('dark') — a different default here
-        // made /finances and /spreadsheet load light while the dashboard loaded dark.
-        var theme = 'dark';
-        if (saved === 'light') {
+        // Default is light mode (editorial design spec); saved user preferences
+        // ('dark', 'light', 'system') are respected.
+        var theme = 'light';
+        if (saved === 'dark') {
+          theme = 'dark';
+        } else if (saved === 'light') {
           theme = 'light';
         } else if (saved === 'system') {
           theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -159,7 +161,7 @@ export default function RootLayout({ children }) {
   `
 
   return (
-    <html lang="es" data-theme="dark" suppressHydrationWarning>
+    <html lang="es" data-theme="light" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

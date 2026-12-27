@@ -183,7 +183,7 @@ export default function DashboardPage() {
   const [editFocusField, setEditFocusField] = useState(null)
   const [sellItem, setSellItem] = useState(null)
   const [detailItem, setDetailItem] = useState(null)
-  const [theme, setTheme] = useState('dark')
+  const [theme, setTheme] = useState('light')
   const [lang, setLang] = useState('es')
   const [beginnerMode, setBeginnerMode] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -274,7 +274,7 @@ export default function DashboardPage() {
           document.documentElement.setAttribute('data-theme', t)
         }
       }
-      applyTheme(savedTheme || 'dark')
+      applyTheme(savedTheme || 'light')
       const mq = window.matchMedia('(prefers-color-scheme: dark)')
       const handler = () => {
         const current = localStorage.getItem('chispudo-theme')
@@ -294,7 +294,7 @@ export default function DashboardPage() {
         : newTheme
       document.documentElement.setAttribute('data-theme', resolved)
       localStorage.setItem('chispudo-theme', newTheme)
-      const tc = resolved === 'light' ? '#F0F2F8' : '#0A0A12'
+      const tc = resolved === 'light' ? '#EFECE6' : '#1F1916'
       document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', tc))
       setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 400)
     }

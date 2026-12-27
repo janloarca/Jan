@@ -13,6 +13,21 @@ const QUICK_CURRENCIES = ['USD', 'EUR', 'GBP', 'MXN', 'GTQ', 'COP', 'BRL', 'CAD'
 // Orden de lectura de la barra de composición (el resto va detrás, por valor).
 export const COMPOSITION_ORDER = ['bonds', 'stocks', 'crypto', 'banks']
 
+// Paleta editorial mate para la barra de composición (cero cian/morado/naranja brillantes).
+const COMPOSITION_MATTE_COLORS = {
+  stocks: 'var(--text-primary)',
+  bonds: '#5C646B',
+  funds: '#B08D57',
+  crypto: '#8C5A3C',
+  realestate: '#2D6A4F',
+  alternatives: '#6D5B6E',
+  banks: '#8B857C',
+  receivables: '#A59E94',
+  debts: '#9E3B33',
+  other: '#B8B2A8',
+}
+const COMPOSITION_MATTE_FALLBACK = ['#5C646B', '#B08D57', '#2D6A4F', '#8C5A3C', '#6D5B6E', '#8B857C']
+
 const CATEGORY_LABELS = {
   banks: { es: 'Caja & Bancos', en: 'Cash & Banks' },
   funds: { es: 'Fondos', en: 'Funds' },
@@ -77,7 +92,7 @@ export default function NetWorthCard({ netWorth, returnYTD, ytdChange, returnSin
       .map(([name, value], i) => ({
         name, value,
         pct: total > 0 ? (value / total) * 100 : 0,
-        color: TYPE_COLORS[name]?.bg || CHART_PALETTE[i % CHART_PALETTE.length],
+        color: COMPOSITION_MATTE_COLORS[name] || COMPOSITION_MATTE_FALLBACK[i % COMPOSITION_MATTE_FALLBACK.length],
       }))
       .sort((a, b) => b.value - a.value)
     // El colapso a "Otros" sigue decidiéndose por VALOR (lo chico se agrupa);
@@ -250,8 +265,8 @@ export default function NetWorthCard({ netWorth, returnYTD, ytdChange, returnSin
         <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">{greeting}</span>
         <div className="relative" ref={pickerRef}>
           <button onClick={() => setShowPicker(!showPicker)}
-            className="text-xs px-2 min-h-[24px] rounded text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
-            style={{ border: '1px solid transparent', ...(showPicker ? { backdropFilter: 'var(--glass-blur)', WebkitBackdropFilter: 'var(--glass-blur)', border: 'var(--glass-border)', backgroundColor: 'rgba(255,255,255,0.05)' } : {}) }}>
+            className="text-xs font-medium px-2.5 min-h-[24px] rounded-full transition-colors cursor-pointer"
+            style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-secondary)', border: showPicker ? '1px solid var(--accent-brand)' : '1px solid var(--border-hairline)' }}>
             {displayCur}
           </button>
           {showPicker && (
@@ -260,7 +275,7 @@ export default function NetWorthCard({ netWorth, returnYTD, ytdChange, returnSin
               {QUICK_CURRENCIES.map((c) => (
                 <button key={c} onClick={() => { setTempCurrency(c === baseCur ? null : c); setShowPicker(false) }}
                   className="block w-full text-left px-3 py-1.5 text-xs rounded transition-colors"
-                  style={displayCur === c ? { color: 'var(--accent-blue-text)', backgroundColor: 'rgba(37,99,235,0.1)' } : { color: 'var(--text-secondary)' }}>
+                  style={displayCur === c ? { color: 'var(--text-primary)', backgroundColor: 'var(--bg-subtle)' } : { color: 'var(--text-secondary)' }}>
                   {c}
                 </button>
               ))}
@@ -330,7 +345,7 @@ export default function NetWorthCard({ netWorth, returnYTD, ytdChange, returnSin
             <span className="text-[11px] font-semibold tracking-wide mr-1" style={{ color: 'var(--text-muted)' }}>{lang === 'es' ? 'HOY (TOTAL)' : 'TODAY (TOTAL)'}{closedSessionLabel ? (lang === 'es' ? ` · cierre del ${closedSessionLabel}` : ` · ${closedSessionLabel} close`) : ''}</span>
             <span style={{ color: isDayPositive ? 'var(--accent-green)' : 'var(--text-negative)' }}>{isDayPositive ? '▲' : '▼'}</span>
             {' '}
-            <span className="font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+            <span className="font-mono tabular-nums" style={{ color: isDayPositive ? 'var(--accent-green)' : 'var(--text-negative)' }}>
               {/* El signo sale del valor que se está MOSTRANDO, no de una
                   bandera de afuera: si no, a mitad del movimiento un número que
                   ya cruzó a negativo seguiría imprimiendo "+". */}
@@ -354,7 +369,7 @@ export default function NetWorthCard({ netWorth, returnYTD, ytdChange, returnSin
             </span>
             <span style={{ color: isYTDPositive ? 'var(--accent-green)' : 'var(--text-negative)' }}>{isYTDPositive ? '▲' : '▼'}</span>
             {' '}
-            <span className="font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+            <span className="font-mono tabular-nums" style={{ color: isYTDPositive ? 'var(--accent-green)' : 'var(--text-negative)' }}>
               {hasYTD && ytdChange != null && isFinite(ytdChange) && (
                 <><AnimatedNumber value={cv(ytdChange)} format={(v) => `${v >= 0 ? '+' : ''}${formatCurrency(v, displayCur)}`} />{' '}</>
               )}

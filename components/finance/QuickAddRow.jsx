@@ -32,10 +32,10 @@ import BusyLabel from '@/components/ui/BusyLabel'
 // moneda distinta o una fecha lejana. Esto cubre el 90% que es de hoy y en
 // quetzales.
 
-const FIELD = 'rounded-lg border px-2.5 py-2 text-xs min-h-[38px]'
+const FIELD = 'rounded-[10px] border px-2.5 py-2 text-xs min-h-[38px] focus:outline-none focus:ring-1 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)]'
 const FIELD_STYLE = {
-  backgroundColor: 'var(--bg-tertiary)',
-  borderColor: 'var(--card-border)',
+  backgroundColor: 'var(--bg-input)',
+  borderColor: 'var(--border-hairline)',
   color: 'var(--text-primary)',
 }
 

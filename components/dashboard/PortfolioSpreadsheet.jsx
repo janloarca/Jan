@@ -2096,17 +2096,22 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
         ]
         return (
           <div className="px-4 pb-3">
-            {/* FASE RU: a 320 px tres columnas no caben con montos de seis cifras
-                (se cortaban). Bajo 420 px van una debajo de otra, a lo ancho. */}
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2 sm:gap-3">
-              {cards.map((c) => {
+            <div
+              className="grid grid-cols-3 rounded-xl border overflow-hidden"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+            >
+              {cards.map((c, idx) => {
                 const delta = (c.prev != null && isFinite(c.prev)) ? c.val - c.prev : null
                 const good = delta == null || delta === 0 ? null : (delta > 0) === c.goodUp
                 return (
-                  <div key={c.key} className="rounded-xl p-2.5 sm:p-3 min-w-0" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{c.label}</div>
-                    <div className="text-sm sm:text-base font-bold tabular-nums break-words" style={{ color: 'var(--text-primary)' }}>{formatCurrency(c.val)}</div>
-                    <div className="text-xs tabular-nums break-words" style={{ color: good == null ? 'var(--text-muted)' : good ? 'var(--accent-green)' : 'var(--text-negative)' }}>
+                  <div
+                    key={c.key}
+                    className="p-2.5 sm:p-3 min-w-0"
+                    style={idx > 0 ? { borderLeft: '1px solid var(--border-hairline)' } : undefined}
+                  >
+                    <div className="text-[11px] sm:text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{c.label}</div>
+                    <div className="text-xs sm:text-base font-semibold font-mono tabular-nums break-words mt-0.5" style={{ color: 'var(--text-primary)' }}>{formatCurrency(c.val)}</div>
+                    <div className="text-[10px] sm:text-xs font-mono tabular-nums break-words mt-0.5" style={{ color: good == null ? 'var(--text-muted)' : good ? 'var(--accent-green)' : 'var(--text-negative)' }}>
                       {delta == null ? t('sin mes anterior', 'no prior month') : `${delta > 0 ? '+' : delta < 0 ? '-' : ''}${formatCurrency(Math.abs(delta))} ${t('vs mes anterior', 'vs last month')}`}
                     </div>
                   </div>
@@ -2135,7 +2140,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
         {/* CSS zoom (not transform: scale) — a transform creates a containing
             block that disables position:sticky on the name column at zoom ≠ 1. */}
         <div style={{ zoom }}>
-        <table className="sheet-table w-full text-sm border-collapse min-w-[600px]">
+        <table className="sheet-table w-full text-sm border-separate border-spacing-0 min-w-[600px]">
           <caption className="sr-only">{t('Valores históricos del portafolio por mes', 'Historical portfolio values by month')}</caption>
           <thead>
             {/* Sticky vertically (top-0) same as the name column is sticky
@@ -2146,14 +2151,14 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 it needs the highest z-index for the moment it visually
                 overlaps both the stuck header row and the stuck name column. */}
             <tr className="border-b border-[var(--border-color)] bg-theme-tertiary">
-              <th scope="col" className="text-left py-2.5 pl-4 pr-2 font-semibold text-xs uppercase tracking-wide sticky left-0 top-0 z-30 min-w-[112px] sm:min-w-[140px] max-w-[200px]" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }} />
+              <th scope="col" className="text-left py-2.5 pl-4 pr-2 font-semibold text-xs uppercase tracking-wide sticky left-0 top-0 z-30 min-w-[120px] sm:min-w-[152px] max-w-[200px]" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', borderBottom: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }} />
               {/* FASE RQ: el denominador se dice. Antes era el patrimonio NETO, así que la casa salía 127% en la Hoja y 72.2% en el tablero; ahora es el activo total, igual que el tablero. */}
-              <th scope="col" className="text-right py-2.5 px-1 font-semibold text-xs w-8 sticky top-0 bg-theme-tertiary z-20" style={{ color: 'var(--text-muted)' }} title={t('Porcentaje sobre tus activos totales (sin restar deudas), el mismo denominador que el tablero.', 'Percent of your total assets (debts not subtracted), the same denominator as the dashboard.')}>{t('% act.', '% assets')}</th>
-              {showOriginal && <th scope="col" className="text-center py-2.5 px-1 font-semibold text-xs w-10 sticky top-0 bg-theme-tertiary z-20" style={{ color: 'var(--text-muted)' }}>{t('Mon', 'Cur')}</th>}
+              <th scope="col" className="text-right py-2.5 px-1 font-semibold text-xs w-8 sticky top-0 z-10" style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-hairline)' }} title={t('Porcentaje sobre tus activos totales (sin restar deudas), el mismo denominador que el tablero.', 'Percent of your total assets (debts not subtracted), the same denominator as the dashboard.')}>{t('% act.', '% assets')}</th>
+              {showOriginal && <th scope="col" className="text-center py-2.5 px-1 font-semibold text-xs w-10 sticky top-0 z-10" style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-hairline)' }}>{t('Mon', 'Cur')}</th>}
               {months.map(mk => {
                 const isCurrent = mk === currentMonthKey
                 return (
-                  <th scope="col" key={mk} data-current-col={isCurrent ? '1' : undefined} className="text-right py-2.5 px-2 font-semibold text-xs w-32 sticky top-0 bg-theme-tertiary z-20" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--text-primary)', borderTop: '2px solid var(--accent-brand)' } : { backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)' }}>
+                  <th scope="col" key={mk} data-current-col={isCurrent ? '1' : undefined} className="text-right py-2.5 px-2 font-semibold text-xs w-32 sticky top-0 z-10" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--text-primary)', borderTop: '2px solid var(--accent-brand)', borderBottom: '1px solid var(--border-hairline)' } : { backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-hairline)' }}>
                     {getColumnLabel(mk, lang, viewMode)}
                     {isCurrent && <div className="text-xs font-normal" style={{ color: 'var(--accent-brand-text)' }}>{t('actual', 'current')}</div>}
                   </th>
@@ -2638,7 +2643,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
               </tr>
               {showRemoved && removedItems.map(ri => (
                 <tr key={ri.id} className="transition-colors border-t border-[var(--border-subtle)] hover:brightness-95" style={{ backgroundColor: 'var(--alert-warn-bg)' }}>
-                  <td className="py-2 pl-8 pr-2 sticky left-0 z-10" style={{ backgroundColor: 'var(--alert-warn-bg)' }}>
+                  <td className="py-2 pl-8 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--alert-warn-bg)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}>
                     <span className="text-sm" style={{ color: 'var(--text-muted)' }}>{ri.symbol}</span>
                   </td>
                   <td />
@@ -2671,7 +2676,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 const rate = data.original > 0 && data.usd > 0 && cur !== 'USD' ? (data.usd / data.original) : null
                 return (
                   <tr key={cur} className="border-t border-[var(--border-subtle)] bg-theme-surface" style={{ color: 'var(--text-muted)' }}>
-                    <td className="py-1.5 pl-8 pr-2 sticky left-0 z-20 text-xs">
+                    <td className="py-1.5 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}>
                       {cur}
                       {showOriginal && rate != null && (
                         <span className="ml-1.5" style={{ color: 'var(--text-muted)' }}>1 {cur} = {rate.toFixed(4)} USD</span>
@@ -2760,7 +2765,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
 
             {months.length >= 2 && (
               <tr className="bg-theme-surface border-t border-[var(--border-subtle)]">
-                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)' }} title={t('Cambio del total contra el período anterior. Es bruto: incluye depósitos, retiros y posiciones nuevas, no solo rendimiento. Un salto grande suele ser dinero que entró o una cuenta agregada.', 'Change in the total versus the previous period. Gross: includes deposits, withdrawals and new positions, not just performance. A big jump is usually money that came in or an account that was added.')}>
+                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }} title={t('Cambio del total contra el período anterior. Es bruto: incluye depósitos, retiros y posiciones nuevas, no solo rendimiento. Un salto grande suele ser dinero que entró o una cuenta agregada.', 'Change in the total versus the previous period. Gross: includes deposits, withdrawals and new positions, not just performance. A big jump is usually money that came in or an account that was added.')}>
                   {viewMode === 'yoy' ? t('Retorno Anual (bruto)', 'Annual Return (gross)') : t('Retorno Mensual (bruto)', 'Monthly Return (gross)')}
                 </td>
                 <td />
@@ -2785,7 +2790,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
             )}
             {returnYTD != null && (
               <tr className="bg-theme-surface border-t border-[var(--border-subtle)]">
-                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)' }}>
+                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}>
                   {lang === 'es' ? 'Rendimiento YTD' : 'Return YTD'}
                 </td>
                 <td />
@@ -2810,7 +2815,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 instead of repeating a January that isn't even on screen. */}
             {viewMode === 'monthly' && janTotal && grandTotal > 0 && (
               <tr className="bg-theme-surface border-t border-[var(--border-subtle)]">
-                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)' }}
+                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}
                   title={t('Cambio del total de esta hoja contra enero. Incluye aportes y retiros; el YTD del tablero mide solo el rendimiento de los activos.', 'Change of this sheet\'s total against January. Includes deposits and withdrawals; the dashboard YTD measures asset performance only.')}>
                   {t('Variación del patrimonio desde enero', 'Net worth change since January')}
                 </td>
