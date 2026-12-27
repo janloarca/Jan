@@ -1,23 +1,31 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{width:1200px;height:630px;overflow:hidden;font-family:Inter,sans-serif;
-background:linear-gradient(135deg,#0057FF 0%,#0038B8 55%,#00258A 100%);position:relative;color:#fff}
-.glow{position:absolute;right:-120px;top:-160px;width:640px;height:640px;border-radius:50%;background:radial-gradient(circle,rgba(120,170,255,.35),transparent 65%)}
-.left{position:absolute;left:60px;top:60px;width:640px;height:510px;display:flex;flex-direction:column;justify-content:space-between}
-.logo{display:flex;align-items:center;gap:14px;font-size:40px;font-weight:800;letter-spacing:-.02em}
-h1{font-size:64px;white-space:nowrap;line-height:1.06;font-weight:800;letter-spacing:-.035em}
-.sub{margin-top:26px;font-size:28px;line-height:1.35;color:rgba(255,255,255,.8);font-weight:500}
-.url{position:absolute;right:60px;bottom:48px;font-size:28px;font-weight:600;color:rgba(255,255,255,.85)}
-.card{position:absolute;left:690px;top:70px;width:440px;height:396px;background:#fff;border-radius:24px;color:#111827;
-padding:24px;transform:perspective(1600px) rotateY(-9deg) rotateZ(2deg);box-shadow:0 40px 80px rgba(0,20,90,.5),0 8px 20px rgba(0,20,90,.3)}
-.lab{font-size:20px;color:#6B7280;font-weight:600}
-.nw{font-size:44px;font-weight:800;letter-spacing:-.03em;margin-top:2px}
-.pill{display:inline-block;margin-left:10px;font-size:22px;font-weight:700;color:#047857;background:#D1FAE5;border-radius:999px;padding:4px 14px;vertical-align:middle}
-.row{display:flex;align-items:center;justify-content:space-between;font-size:22px;padding:8px 0;border-top:1px solid #E5E7EB}
-.row b{font-weight:700}.dot{width:14px;height:14px;border-radius:7px;display:inline-block;margin-right:12px}
-</style></head><body><div class="glow"></div>
+body{width:1200px;height:630px;overflow:hidden;font-family:'Plus Jakarta Sans',Inter,sans-serif;
+background:#EFECE6;position:relative;color:#2C221E}
+.left{position:absolute;left:64px;top:64px;width:620px;height:502px;display:flex;flex-direction:column;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:14px;font-size:36px;font-weight:600;letter-spacing:-.025em;color:#2C221E}
+h1{font-size:58px;line-height:1.08;font-weight:700;letter-spacing:-.035em;color:#2C221E}
+.sub{margin-top:22px;font-size:26px;line-height:1.35;color:#5C646B;font-weight:500}
+.url{position:absolute;right:64px;bottom:48px;font-size:24px;font-weight:600;color:#5C646B}
+.card{position:absolute;left:700px;top:78px;width:436px;height:400px;background:#FAF8F5;border:1px solid #D6D3CD;border-radius:24px;color:#2C221E;
+padding:24px;box-shadow:0 18px 40px rgba(44,34,30,.10)}
+.lab{font-size:18px;color:#5C646B;font-weight:600}
+.nw{font-size:42px;font-weight:700;letter-spacing:-.03em;margin-top:2px}
+.pill{display:inline-block;margin-left:10px;font-size:20px;font-weight:700;color:#2D6A4F;background:rgba(45,106,79,.10);border-radius:999px;padding:4px 12px;vertical-align:middle}
+.row{display:flex;align-items:center;justify-content:space-between;font-size:20px;padding:8px 0;border-top:1px solid #D6D3CD}
+.row b{font-weight:700}.dot{width:12px;height:12px;border-radius:6px;display:inline-block;margin-right:12px}
+</style></head><body>
 <div class="left">
- <div class="logo"><svg width="46" height="46" viewBox="0 0 24 24" fill="#fff"><path d="M14.615 1.595a.75.75 0 01.359.852L12.982 9.75h7.268a.75.75 0 01.548 1.262l-10.5 11.25a.75.75 0 01-1.272-.71l1.992-7.302H3.75a.75.75 0 01-.548-1.262l10.5-11.25a.75.75 0 01.913-.143z"/></svg>chispu</div>
+ <div class="logo">
+  <svg width="46" height="46" viewBox="0 0 32 32" aria-hidden="true">
+   <path d="M11.1,5.5 H24.2 V11 H9.5 V7.1 A1.6,1.6 0 0 1 11.1,5.5 Z" fill="#D6D3CD"/>
+   <path d="M26.6,2 H28.9 A1.1,1.1 0 0 1 30,3.1 V9.9 A1.1,1.1 0 0 1 28.9,11 H26.6 A1.1,1.1 0 0 1 25.5,9.9 V3.1 A1.1,1.1 0 0 1 26.6,2 Z" fill="#B08D57"/>
+   <path d="M7.8,12.5 H30 V19 H6 V14.3 A1.8,1.8 0 0 1 7.8,12.5 Z" fill="#5C646B"/>
+   <path d="M4,20.5 H30 V27 A2,2 0 0 1 28,29 H4 A2,2 0 0 1 2,27 V22.5 A2,2 0 0 1 4,20.5 Z" fill="#2C221E"/>
+   <circle cx="16" cy="24.75" r="1.65" fill="#FAF8F5"/>
+  </svg>
+  chispu
+ </div>
  <div><h1>Your real net worth.<br>Not just stocks.</h1>
  <div class="sub">Stocks · Crypto · Real estate ·<br>Private equity · Debt</div></div>
  <div style="height:1px"></div>
@@ -25,15 +33,15 @@ padding:24px;transform:perspective(1600px) rotateY(-9deg) rotateZ(2deg);box-shad
 <div class="card">
  <div class="lab">Net worth</div>
  <div class="nw">$248,310<span class="pill">+12.4%</span></div>
- <svg width="392" height="96" viewBox="0 0 464 130" preserveAspectRatio="none" style="margin:8px 0 6px">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0057FF" stop-opacity=".28"/><stop offset="1" stop-color="#0057FF" stop-opacity="0"/></linearGradient></defs>
+ <svg width="388" height="92" viewBox="0 0 464 130" preserveAspectRatio="none" style="margin:10px 0 8px">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B08D57" stop-opacity=".28"/><stop offset="1" stop-color="#B08D57" stop-opacity="0"/></linearGradient></defs>
   <path d="M0 112 L40 100 L80 106 L120 84 L160 90 L200 66 L240 72 L280 50 L320 58 L360 34 L410 40 L464 14 L464 130 L0 130Z" fill="url(#g)"/>
-  <path d="M0 112 L40 100 L80 106 L120 84 L160 90 L200 66 L240 72 L280 50 L320 58 L360 34 L410 40 L464 14" fill="none" stroke="#0057FF" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M0 112 L40 100 L80 106 L120 84 L160 90 L200 66 L240 72 L280 50 L320 58 L360 34 L410 40 L464 14" fill="none" stroke="#2C221E" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
  </svg>
- <div class="row"><span><i class="dot" style="background:#0057FF"></i>Stocks</span><b>$96,200</b></div>
- <div class="row"><span><i class="dot" style="background:#E07227"></i>Crypto</span><b>$41,750</b></div>
- <div class="row"><span><i class="dot" style="background:#00764F"></i>Real estate</span><b>$142,000</b></div>
- <div class="row"><span><i class="dot" style="background:#D64545"></i>Mortgage</span><b>−$31,640</b></div>
+ <div class="row"><span><i class="dot" style="background:#2C221E"></i>Stocks</span><b>$96,200</b></div>
+ <div class="row"><span><i class="dot" style="background:#B08D57"></i>Crypto</span><b>$41,750</b></div>
+ <div class="row"><span><i class="dot" style="background:#2D6A4F"></i>Real estate</span><b>$142,000</b></div>
+ <div class="row"><span><i class="dot" style="background:#9E3B33"></i>Mortgage</span><b>−$31,640</b></div>
 </div>
 <div class="url">chispu.xyz</div>
 </body></html>

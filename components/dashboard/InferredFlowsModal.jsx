@@ -150,7 +150,7 @@ export default function InferredFlowsModal({
                   </button>
                   <button type="button" disabled={busy} onClick={() => accept(c)}
                     className="flex-1 py-1.5 text-xs font-medium rounded-lg text-white disabled:opacity-50"
-                    style={{ backgroundColor: 'var(--accent-blue-strong, #2563eb)' }}>
+                    style={{ backgroundColor: 'var(--accent-blue-strong, #1F1916)' }}>
                     {<BusyLabel busy={busy} lang={lang}>{t('Sí, registrarlo', 'Yes, record it')}</BusyLabel>}
                   </button>
                 </div>

@@ -192,7 +192,7 @@ export default function DebtSpreadsheet({ items, lang, onEditItem, onAdd, baseCu
             <tbody>
               {sorted.map((debt, i) => {
                 const pct = totals.totalBalance > 0 ? (debt.balance / totals.totalBalance) * 100 : 0
-                const subtypeLabel = SUBTYPE_LABELS[debt.subtype]?.[lang] || debt.subtype || ''
+                const subtypeLabel = SUBTYPE_LABELS[debt.subtype]?.[lang] || (debt.subtype ? debt.subtype.replace(/_/g, ' ') : '')
                 const isCC = debt.subtype === 'credit_card' || /credit.?card|tarjeta/i.test(debt.type)
                 return (
                   <Fragment key={debt.id || i}>

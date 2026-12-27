@@ -47,6 +47,8 @@ merge, igual que siempre.
 
 ## Pendientes
 
+- [x] **Restos chicos de la identidad anterior (27 dic 2026).** OG, correos, login, landing, loader/pull-to-refresh, fallbacks de modales/error, manifest maskable, plurales y rótulos de subtipo. Sin tocar lógica de negocio. El manual `brand/` queda como archivo histórico del rayo.
+
 - [x] **El inicio de 1S/1M/3M/1A ya no retrocede un día hábil (FASE SN, corrección).** Con el último cierre en el 19 nov, la gráfica mostraba 11 nov, 16 oct, 18 ago y 17 nov 2025. Un día que ya tiene cierre ancla EN ese cierre; solo un sábado, domingo o feriado sin punto en la serie retrocede al hábil anterior. La fecha se lee del texto o en UTC (un Date a medianoche UTC ya no se parte con `String(date)` y en Guatemala no cae en el día anterior), y el punto de la gráfica va a mediodía UTC para que la etiqueta local no retroceda. Con E = 19 nov 2026 otra vez: 12 nov, 19 oct, 19 ago, 18 nov 2025. HOY, MES, AÑO, TODO y la fórmula del TWR no cambian.
 
 - [x] **Fin E = sesión del valor vivo (FASE SN-b, corrige SN).** Con un PortfolioAnalyst que termina el 18 nov y el reloj en la noche del 20 (Guatemala), `lastAvailableClose` daba E = 18 y 1S/1M/3M/1A arrancaban un día hábil antes (11 nov, 16 oct, 18 ago, 17 nov 2025), aunque el valor vivo ya era el cierre del 19. Ahora `reconciledEndClose` toma E = la sesión de NY del valor vivo (`liveSessionDay`: antes de las 9:30 NY o en fin de semana, la sesión anterior) si es posterior al último cierre guardado; sin `now` o sin valor vivo, todo igual. La gráfica pasa `now: Date.now()`. Feriados de NYSE no se modelan. Test: `lib/__tests__/ledgerLiveSession.test.js` (sintético, TZ Guatemala).

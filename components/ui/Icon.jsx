@@ -5,7 +5,7 @@ import {
   RefreshCw, LogOut, ChevronLeft, ChevronRight, X,
   Menu, MoreHorizontal, Filter, Calendar, DollarSign,
   PieChart, Activity, Bell, AlertTriangle, Check,
-  FileText, Printer, Zap, Globe, Sun, Moon,
+  FileText, Printer, Zap, Sparkles, Globe, Sun, Moon,
   ArrowLeftRight, Eye, Edit3, Trash2, ExternalLink,
   Calculator, Target,
 } from 'lucide-react'
@@ -17,7 +17,7 @@ const iconMap = {
   RefreshCw, LogOut, ChevronLeft, ChevronRight, X,
   Menu, MoreHorizontal, Filter, Calendar, DollarSign,
   PieChart, Activity, Bell, AlertTriangle, Check,
-  FileText, Printer, Zap, Globe, Sun, Moon,
+  FileText, Printer, Zap, Sparkles, Globe, Sun, Moon,
   ArrowLeftRight, Eye, Edit3, Trash2, ExternalLink,
   Calculator, Target,
 }

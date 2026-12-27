@@ -853,8 +853,8 @@ export default function DashboardPage() {
         + fakeCashItems.reduce((sum, it) => sum + Math.abs(it.value || 0), 0)
       showToast(
         lang === 'es'
-          ? `Corregimos ${removedTx + removedItems + clearedItems} error(es) nuestro(s) en tu importación (${formatCurrency(total)} en filas que en realidad no existían). Tu retorno ya estaba mal por eso.`
-          : `We fixed ${removedTx + removedItems + clearedItems} error(s) on our side in your import (${formatCurrency(total)} in rows that were never really there). Your return was wrong because of it.`,
+          ? `Corregimos ${removedTx + removedItems + clearedItems} ${(removedTx + removedItems + clearedItems) === 1 ? 'error nuestro' : 'errores nuestros'} en tu importación (${formatCurrency(total)} en filas que en realidad no existían). Tu retorno ya estaba mal por eso.`
+          : `We fixed ${removedTx + removedItems + clearedItems} ${(removedTx + removedItems + clearedItems) === 1 ? 'error' : 'errors'} on our side in your import (${formatCurrency(total)} in rows that were never really there). Your return was wrong because of it.`,
         'info', 8000
       )
     })()

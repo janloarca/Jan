@@ -35,7 +35,8 @@
 //    glow under the checkmark — a fraction of a second, CSS only.
 
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCw, Zap, Check, CircleAlert } from 'lucide-react'
+import { RefreshCw, Check, CircleAlert } from 'lucide-react'
+import BrandMarkGlyph from '@/components/ui/BrandMarkGlyph'
 import { RING_R as R, RING_C as C, sweepDash, progressDashOffset } from '@/lib/brandRing'
 
 // Mínimo táctil de iOS. El control puede verse más chico (en el header mide 36
@@ -244,8 +245,8 @@ export default function ChispudoRefreshButton({
             {pct}%
           </span>
         ) : loading ? (
-          <Zap size={12} strokeWidth={2.25} className="chispu-anim"
-            style={{ fill: 'currentColor', animation: 'chispuPulse 1.4s ease-in-out infinite' }} />
+          <BrandMarkGlyph size={14} className="chispu-anim"
+            style={{ animation: 'chispuPulse 1.4s ease-in-out infinite' }} />
         ) : (
           <RefreshCw size={14} className="chispu-anim"
             style={{ animation: ignite ? 'chispuKick 380ms ease-out' : undefined }} />

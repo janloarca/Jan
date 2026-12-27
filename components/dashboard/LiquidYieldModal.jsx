@@ -171,7 +171,7 @@ export default function LiquidYieldModal({
                       {onRegisterMissing && (
                         <button type="button" onClick={() => onRegisterMissing(c)}
                           className="flex-1 py-1.5 text-xs font-medium rounded-lg text-white"
-                          style={{ backgroundColor: 'var(--accent-blue-strong, #2563eb)' }}>
+                          style={{ backgroundColor: 'var(--accent-blue-strong, #1F1916)' }}>
                           {t(`Registrar el retiro de ${formatCurrency(Math.abs(c.interest), cur)}`,
                              `Record the ${formatCurrency(Math.abs(c.interest), cur)} withdrawal`)}
                         </button>
@@ -275,7 +275,7 @@ export default function LiquidYieldModal({
                   {!negative && !nothingToRecord && (
                     <button type="button" disabled={busy} onClick={() => run(c, onAccept)}
                       className="flex-1 py-1.5 text-xs font-medium rounded-lg text-white disabled:opacity-50"
-                      style={{ backgroundColor: 'var(--accent-blue-strong, #2563eb)' }}>
+                      style={{ backgroundColor: 'var(--accent-blue-strong, #1F1916)' }}>
                       {<BusyLabel busy={busy} lang={lang}>{t('Sí, registrarlo', 'Yes, record it')}</BusyLabel>}
                     </button>
                   )}

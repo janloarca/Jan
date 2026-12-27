@@ -4,6 +4,7 @@ import { useState, useMemo, Fragment, useCallback } from 'react'
 import { getItemValue, getTypeCategory, formatDate, currencySymbol } from './utils'
 import { parseAmount } from '@/lib/numberParse'
 import { pressable } from '@/lib/pressable'
+import { subtypeLabel as subtypeLabelShared } from '@/lib/subtypeLabels'
 
 const PATRIMONIO_CATEGORIES = ['realestate', 'alternatives', 'other']
 
@@ -23,13 +24,8 @@ const CATEGORY_ICONS = {
 
 // Rótulo legible del subtipo: la llave interna ('property', 'vehicle') no se
 // imprime tal cual, y menos en inglés dentro de una app en español.
-function subtypeLabel(sub, t) {
-  const map = {
-    property: [t('Propiedad', 'Property')], vehicle: [t('Vehículo', 'Vehicle')],
-    collectible: [t('Coleccionable', 'Collectible')], other: [t('Otro', 'Other')],
-    land: [t('Terreno', 'Land')],
-  }
-  return sub ? (map[String(sub).toLowerCase()]?.[0] || sub) : ''
+function subtypeLabel(sub, lang) {
+  return subtypeLabelShared(sub, lang)
 }
 
 function fmt(val) {
@@ -304,7 +300,7 @@ export default function PatrimonioSpreadsheet({ items, lang, onEditItem, onUpdat
                           )}
                         </td>
                         <td className="px-3 py-2.5">
-                          <span className="text-xs text-slate-500">{subtypeLabel(item.subtype, t) || item.type}</span>
+                          <span className="text-xs text-slate-500">{subtypeLabel(item.subtype, lang) || item.type}</span>
                         </td>
                         <td className="px-3 py-2.5">
                           <span className="text-xs text-slate-500 max-w-[200px] truncate block">{location || '-'}</span>

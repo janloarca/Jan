@@ -2,17 +2,17 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { Zap, Plus, Wallet, Calendar, Globe, BarChart3 } from 'lucide-react'
+import { Sparkles, Plus, Wallet, Calendar, Globe, BarChart3 } from 'lucide-react'
 import Logo from '@/components/ui/Logo'
 
-const ICON_MAP = { Zap, Plus, Wallet, Calendar, Globe, BarChart3 }
+const ICON_MAP = { Sparkles, Plus, Wallet, Calendar, Globe, BarChart3 }
 
 // Classic informational steps (modal route — no demo data on screen).
 const STEPS_ES = [
   {
     title: 'Bienvenido a Chispu',
     body: 'Tu plataforma de control financiero personal. Aquí puedes trackear tu portafolio completo: stocks, crypto, bonos, fondos, inmuebles y más.',
-    icon: 'Zap',
+    icon: 'Sparkles',
     tip: 'Tip: Funciona offline como app instalable.',
   },
   {
@@ -53,7 +53,7 @@ const STEPS_EN = [
   {
     title: 'Welcome to Chispu',
     body: 'Your personal financial control platform. Track your complete portfolio: stocks, crypto, bonds, funds, real estate and more.',
-    icon: 'Zap',
+    icon: 'Sparkles',
     tip: 'Tip: Works offline as an installable app.',
   },
   {

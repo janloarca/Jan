@@ -577,7 +577,7 @@ export default function QuarterlyHistoryModal({
           </button>
           <button type="button" onClick={save} disabled={saving || filledCount === 0}
             className="flex-1 py-2 text-body font-medium rounded-lg text-white disabled:opacity-50"
-            style={{ backgroundColor: 'var(--accent-blue-strong, #2563eb)' }}>
+            style={{ backgroundColor: 'var(--accent-blue-strong, #1F1916)' }}>
             {<BusyLabel busy={saving} lang={lang}>{t(`Guardar ${filledCount || ''}`.trim(), `Save ${filledCount || ''}`.trim())}</BusyLabel>}
           </button>
         </div>

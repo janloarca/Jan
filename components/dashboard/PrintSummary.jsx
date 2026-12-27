@@ -4,6 +4,7 @@ import { useMemo, useState, useEffect } from 'react'
 import { useEscClose } from '@/hooks/useEscClose'
 import { createPortal } from 'react-dom'
 import { formatCurrency, categoryLabel } from './utils'
+import { subtypeLabel } from '@/lib/subtypeLabels'
 import { buildReportData, regionLabel } from '@/lib/reportData'
 import { attributionRefusalText } from '@/lib/ytdAttribution'
 import { useModalExiting } from '@/components/ui/ModalMount'
@@ -431,7 +432,7 @@ export default function PrintSummary({
                       <span className="font-medium">{h.name || h.symbol}</span>
                       {h.symbol && h.name && h.symbol !== h.name && <span className="text-gray-400 text-xs ml-1">({h.symbol})</span>}
                     </td>
-                    <td className="py-1.5 text-gray-500 text-xs">{h.type}{h.subtype ? `/${h.subtype}` : ''}</td>
+                    <td className="py-1.5 text-gray-500 text-xs">{h.type}{h.subtype ? ` · ${subtypeLabel(h.subtype, lang)}` : ''}</td>
                     <td className="py-1.5 text-right text-gray-600">{h.qty.toLocaleString(locale, { maximumFractionDigits: 4 })}</td>
                     <td className="py-1.5 text-right font-medium">{fmtAcc(h.value)}</td>
                     <td className="py-1.5 text-right text-gray-500">{h.weightPct.toFixed(1)}%</td>

@@ -21,21 +21,21 @@ import { ArrowRight, ShieldCheck, KeyRound, Lock, Share2 } from 'lucide-react'
 //
 //   1. NADA de `.text-white` ni de `.text-slate-300/400/500`. globals.css las
 //      remapea con !important en tema claro, así que sobre una superficie
-//      siempre-blanca dicen lo contrario de lo que uno escribió. Es el bug de
+//      siempre-clara dicen lo contrario de lo que uno escribió. Es el bug de
 //      FASE HT2. Acá todo color va como hex explícito.
 //   2. NADA de `.btn-primary`: es compartida y en tema claro se vuelve casi
 //      negra, o sea el botón principal cambiaría de color según una preferencia
 //      que el visitante ni siquiera puede tocar. Esta página lleva su botón.
 // ---------------------------------------------------------------------------
 const C = {
-  ink: '#2B211D',      // títulos            17.74:1 sobre blanco
-  body: '#5C646B',     // texto              10.31:1
-  muted: '#5C646B',    // secundario          4.83:1, el mínimo que pasa AA
+  ink: '#2C221E',      // títulos sobre travertino
+  body: '#5C646B',     // texto
+  muted: '#5C646B',    // secundario, el mínimo que pasa AA
   line: '#D6D3CD',
-  page: '#FFFFFF',
-  band: '#F0EDE7',
-  blue: '#2B211D',
-  blueDark: '#2B211D',
+  page: '#EFECE6',
+  band: '#FAF8F5',
+  blue: '#2C221E',
+  blueDark: '#2C221E',
 }
 
 // Los cuatro acentos salen de CHART_PALETTE y se eligieron MIDIENDO con
@@ -55,7 +55,7 @@ const MODES = [
     title: 'Know what you own, and what it is actually doing.',
     lede: 'Wealth management for a portfolio that was never only stocks.',
     points: [
-      'Net worth across every asset type, held in any of 60 currencies.',
+      'Net worth across every asset type, held in any of the 60 currencies the app supports.',
       'Time-weighted return (TWR) unified across every screen and period, so a deposit never reads as a gain.',
       'Dividends you already collected over 12 months, and 12 months projected forward.',
       'Allocation by type, sector, geography, currency, institution and maturity.',
@@ -406,7 +406,7 @@ export default function Home() {
   return (
     <div style={{ backgroundColor: C.page, color: C.body }} className="min-h-screen">
       {/* --- Nav --- */}
-      <header style={{ borderBottom: '1px solid ' + C.line, backgroundColor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(8px)' }}
+      <header style={{ borderBottom: '1px solid ' + C.line, backgroundColor: 'rgba(239,236,230,0.92)', backdropFilter: 'blur(8px)' }}
         className="sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
           <Logo size={28} tone="ink" />
@@ -422,8 +422,8 @@ export default function Home() {
       {/* --- Hero --- */}
       <section style={{
         background: [
-          'radial-gradient(ellipse 55% 50% at 12% 8%, rgba(176,141,87,0.07) 0%, transparent 62%)',
-          'radial-gradient(ellipse 45% 40% at 88% 0%, rgba(178,116,220,0.06) 0%, transparent 60%)',
+          'radial-gradient(ellipse 55% 50% at 12% 8%, rgba(176,141,87,0.10) 0%, transparent 62%)',
+          'radial-gradient(ellipse 45% 40% at 88% 0%, rgba(44,34,30,0.04) 0%, transparent 60%)',
           C.page,
         ].join(', '),
       }}>
@@ -458,7 +458,7 @@ export default function Home() {
 
             <div className="flex flex-wrap gap-x-10 gap-y-4">
               {[
-                ['60+', 'Global currencies'],
+                ['60', 'Global currencies'],
                 ['12+', 'Asset types'],
                 ['Yours', 'And only yours'],
               ].map(([num, label]) => (
@@ -497,7 +497,7 @@ export default function Home() {
               <div className={banded ? 'lg:order-2' : ''}>
                 <div className="flex items-center gap-2.5 mb-4">
                   <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-black"
-                    style={{ backgroundColor: 'color-mix(in srgb, ' + mode.accent + ' 14%, #FFFFFF)', color: mode.accent }}>
+                    style={{ backgroundColor: 'color-mix(in srgb, ' + mode.accent + ' 14%, #FAF8F5)', color: mode.accent }}>
                     {mode.num}
                   </span>
                   <span className="text-sm font-bold uppercase tracking-wide" style={{ color: C.ink }}>{mode.name}</span>

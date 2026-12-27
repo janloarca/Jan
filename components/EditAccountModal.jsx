@@ -1371,7 +1371,7 @@ export default function EditAccountModal({ item, onClose, onSave, onDelete, exis
                               </button>
                               <button type="button" onClick={() => handleSaveTx(tx)} disabled={savingTxId === tx.id}
                                 className="flex-1 px-2 py-1.5 text-xs font-medium rounded text-white disabled:opacity-50"
-                                style={{ backgroundColor: 'var(--accent-blue-strong, #2563eb)' }}>
+                                style={{ backgroundColor: 'var(--accent-blue-strong, #1F1916)' }}>
                                 {<BusyLabel busy={savingTxId === tx.id} lang={lang}>{t('Guardar', 'Save')}</BusyLabel>}
                               </button>
                             </div>
