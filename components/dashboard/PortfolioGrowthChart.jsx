@@ -19,6 +19,7 @@ import { authFetch, safeJson } from '@/lib/authFetch'
 import { dropLedgerSupersededFlows, ledgerKeyOf, isLedgerFlow } from '@/lib/ledgerFlows'
 import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTickIndices } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
+import { chartFlowsForHeaderYtd } from '@/lib/ledgerAnchorYtd'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
 import { useEdgeFade } from '@/hooks/useEdgeFade'
@@ -1584,7 +1585,14 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     const flowTypes = { DEPOSIT: 1, WITHDRAWAL: -1 }
     // scopedTransactions already restricts to the selected institution, so a
     // deposit into another account never shows as invested capital here.
-    const txEvents = (scopedTransactions || [])
+    // 27 dic 2026. Solo "Todas" + AÑO, y solo cuando la gráfica arranca del
+    // ancla del encabezado: los aportes son los mismos que netea el encabezado
+    // (sin el depósito del ledger que es un traspaso interno). El resto de
+    // vistas y rangos recibe la MISMA lista de siempre.
+    const contributionFlows = chartFlowsForHeaderYtd(scopedTransactions || [], transactions, items, {
+      shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
+    })
+    const txEvents = (contributionFlows || [])
       .filter(tx => flowTypes[tx.type] != null)
       // FASE LT: el registro del dinero de un préstamo no es capital invertido
       // (pedir prestado no es invertir). SOLO se excluye de esta LÍNEA de
@@ -1671,7 +1679,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       ), 0)
       : null
     return line
-  }, [chartData, scopedTransactions, scopedItems, shownMode, convert, baseCurrency, lots, ledgerMode])
+  }, [chartData, scopedTransactions, scopedItems, shownMode, convert, baseCurrency, lots, ledgerMode, shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, transactions, items])
 
   // FASE HP. La MISMA reparación que corre sola en useDashboardData, pero
   // disparada por el usuario y con reporte a la vista. Reusa los helpers puros
