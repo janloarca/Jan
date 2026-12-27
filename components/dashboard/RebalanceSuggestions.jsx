@@ -161,7 +161,7 @@ export default function RebalanceSuggestions({ items, netWorth, goals, onSaveGoa
               )
             })()}
             <button onClick={handleSave} disabled={saving || formTotal !== 100}
-              className="px-3 py-1.5 text-xs bg-blue-600 rounded-lg hover:bg-blue-500 transition-colors disabled:opacity-60" style={{ color: '#ffffff' }}>
+              className="px-3 py-1.5 text-xs rounded-lg transition-colors disabled:opacity-60" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)' }}>
               {saving ? t('Guardando...', 'Saving...') : t('Guardar', 'Save')}
             </button>
           </div>

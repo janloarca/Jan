@@ -32,10 +32,10 @@ import BusyLabel from '@/components/ui/BusyLabel'
 // moneda distinta o una fecha lejana. Esto cubre el 90% que es de hoy y en
 // quetzales.
 
-const FIELD = 'rounded-lg border px-2.5 py-2 text-xs min-h-[38px]'
+const FIELD = 'rounded-[10px] border px-2.5 py-2 text-xs min-h-[38px] focus:outline-none focus:ring-1 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)]'
 const FIELD_STYLE = {
-  backgroundColor: 'var(--bg-tertiary)',
-  borderColor: 'var(--card-border)',
+  backgroundColor: 'var(--bg-input)',
+  borderColor: 'var(--border-hairline)',
   color: 'var(--text-primary)',
 }
 
@@ -169,8 +169,10 @@ export default function QuickAddRow({
                 onClick={() => { setType(o.key); setPicked(null) }}
                 className="px-3 min-h-[36px] text-sm font-bold transition-colors"
                 style={on
-                  ? { backgroundColor: o.key === 'INCOME' ? 'var(--accent-green)' : 'var(--text-negative)', color: '#ffffff' }
-                  : { color: 'var(--text-muted)' }}
+                  ? (o.key === 'INCOME'
+                      ? { backgroundColor: 'var(--alert-success-bg)', color: 'var(--accent-green)', boxShadow: 'inset 0 0 0 1px var(--alert-success-border)' }
+                      : { backgroundColor: 'var(--alert-error-bg)', color: 'var(--accent-red)', boxShadow: 'inset 0 0 0 1px var(--alert-error-border)' })
+                  : { color: 'var(--text-secondary)' }}
               >
                 {o.label}
               </button>
@@ -226,7 +228,7 @@ export default function QuickAddRow({
             ...FIELD_STYLE,
             // Una sugerencia se ve DISTINTA de una elección: el borde de acento
             // dice "esto lo puso la app, cámbialo si no es".
-            borderColor: usingSuggestion ? 'var(--accent-blue)' : 'var(--card-border)',
+            borderColor: usingSuggestion ? 'var(--accent-brand)' : 'var(--border-hairline)',
           }}
         >
           {/* La categoría vigente siempre está en la lista aunque esté
@@ -253,8 +255,8 @@ export default function QuickAddRow({
           type="button"
           onClick={submit}
           disabled={saving || amountInvalid}
-          className="inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-60"
-          style={{ backgroundColor: 'var(--accent-blue)', color: '#ffffff' }}
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-[10px] text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-60"
+          style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)' }}
         >
           <BusyLabel busy={saving} lang={lang}>
             <Plus size={13} aria-hidden="true" /> {t('Anotar', 'Log')}
@@ -272,7 +274,7 @@ export default function QuickAddRow({
         </span>
         {onOpenFull && (
           <button type="button" onClick={onOpenFull}
-            className="text-[10px] underline shrink-0" style={{ color: 'var(--text-muted)' }}>
+            className="text-[11px] underline underline-offset-2 shrink-0" style={{ color: 'var(--accent-brand-text)', textDecorationColor: 'var(--accent-brand)' }}>
             {t('Otra moneda u otra fecha', 'Another currency or date')}
           </button>
         )}

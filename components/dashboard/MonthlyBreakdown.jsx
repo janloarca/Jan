@@ -52,7 +52,7 @@ function EditableCell({ value, onSave, className, style }) {
         onChange={e => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false) }}
-        className="w-full bg-theme-base rounded px-1.5 py-0.5 text-xs text-white text-right font-medium tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500/30"
+        className="w-full bg-theme-base rounded px-1.5 py-0.5 text-xs text-white text-right font-medium tabular-nums focus:outline-none focus:ring-1 focus:ring-[var(--accent-brand)]"
         style={{ borderColor: 'var(--accent-blue)' }}
       />
     )
@@ -149,7 +149,7 @@ export default function MonthlyBreakdown({ items, snapshots, lang, onUpdateItem,
     <div className="card p-4 sm:p-5">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--accent-green)' }} />
           {t('ESTADO DE CUENTA', 'ACCOUNT STATEMENT')}
         </h3>
         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('Ordenado por liquidez', 'By liquidity')}</span>

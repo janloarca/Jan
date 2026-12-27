@@ -65,15 +65,15 @@ const CATEGORY_LABELS = {
 
 const CATEGORY_ACCENT = {
   banks: 'var(--text-muted)',
-  funds: '#818cf8',
+  funds: 'var(--accent-purple)',
   stocks: 'var(--accent-blue)',
-  crypto: '#f97316',
-  alternatives: '#a78bfa',
+  crypto: 'var(--accent-orange)',
+  alternatives: 'var(--accent-pink)',
   bonds: 'var(--alert-warn-icon)',
   realestate: 'var(--accent-green)',
-  receivables: '#06b6d4',
+  receivables: '#3E6B74',
   debts: 'var(--text-negative)',
-  other: '#64748b',
+  other: 'var(--text-muted)',
 }
 
 const REWARD_ICONS = {
@@ -96,7 +96,7 @@ const pillInactiveStyle = { color: 'var(--text-muted)' }
 // theme's card surface instead of a value baked for light mode only (the
 // #eff6ff/#dbeafe this replaces were exactly that: fine in light, a flat
 // pale-blue square floating on a dark card in dark mode).
-const CURRENT_COL_BG = 'color-mix(in srgb, var(--accent-blue) 8%, var(--bg-card))'
+const CURRENT_COL_BG = 'var(--bg-canvas)'
 const EDITING_CELL_BG = 'color-mix(in srgb, var(--accent-blue) 16%, var(--bg-card))'
 
 function getMonthKey(d) {
@@ -212,7 +212,7 @@ const EditableCell = memo(function EditableCell({ displayValue, editValue, onSav
     // solid background instead of bleeding transparently into neighbor cells.
     return (
       <div className="relative" style={{ minHeight: '2rem' }}>
-        <div className="absolute right-0 top-0 z-30 min-w-[190px] bg-theme-card border-2 border-blue-400 rounded-lg shadow-lg p-2">
+        <div className="absolute right-0 top-0 z-30 min-w-[190px] bg-theme-card border rounded-lg p-2" style={{ borderColor: 'var(--accent-brand)', boxShadow: 'var(--shadow-elevated)' }}>
           {editLabel && <p className="text-xs text-right mb-1 font-medium" style={{ color: 'var(--accent-blue-text)' }}>{editLabel}</p>}
           <div className="flex items-center gap-1">
             {currency && <span className="text-xs font-semibold shrink-0" style={{ color: 'var(--accent-blue-text)' }}>{currency}</span>}
@@ -220,7 +220,7 @@ const EditableCell = memo(function EditableCell({ displayValue, editValue, onSav
               onChange={e => setDraft(e.target.value)}
               onBlur={commit}
               onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') cancel() }}
-              className="w-full bg-theme-input border border-blue-300 rounded px-2 py-1.5 text-sm text-right font-mono focus:outline-none focus:ring-2 focus:ring-blue-300" style={{ color: 'var(--text-primary)' }} />
+              className="w-full bg-theme-input border rounded px-2 py-1.5 text-sm text-right font-mono focus:outline-none" style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-primary)' }} />
           </div>
           {livePreview && isFinite(draftNum) && (
             <p className="text-xs text-right mt-1" style={{ color: 'var(--accent-blue-soft)' }}>{livePreview(draftNum)}</p>
@@ -1766,32 +1766,32 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
               which stayed a pale white-mode chip no matter the theme. */}
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={handleExportCsv}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--alert-info-border)] bg-[var(--alert-info-bg)] hover:brightness-110 transition-[filter]"
-              style={{ color: 'var(--accent-blue-strong)' }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[10px] border transition-colors hover:bg-theme-elevated"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)', color: 'var(--text-primary)' }}
               title={t('Descargar la matriz mensual como CSV', 'Download the monthly matrix as CSV')}>
-              <FileText size={13} strokeWidth={2} /> CSV
+              <FileText size={13} strokeWidth={1.5} /> CSV
             </button>
             <button onClick={handleExportXlsx}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--alert-success-border)] bg-[var(--alert-success-bg)] hover:brightness-110 transition-[filter]"
-              style={{ color: 'var(--accent-green)' }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[10px] border transition-colors hover:bg-theme-elevated"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)', color: 'var(--text-primary)' }}
               title={t('Descargar la matriz mensual como Excel', 'Download the monthly matrix as Excel')}>
-              <FileSpreadsheet size={13} strokeWidth={2} /> Excel
+              <FileSpreadsheet size={13} strokeWidth={1.5} /> Excel
             </button>
             {!readOnly && <button onClick={handleRecalculate} disabled={recalculating || loadingHistory}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--card-border)] bg-theme-tertiary hover:brightness-110 transition-[filter] disabled:opacity-40"
-              style={{ color: 'var(--text-secondary)' }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[10px] border transition-colors hover:bg-theme-elevated disabled:opacity-40"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)', color: 'var(--text-primary)' }}
               title={t('Volver a calcular los meses pasados con la información de hoy',
                        'Recompute past months with today’s data')}>
               {/* FASE ME7: era el ultimo `animate-spin` generico de la app; el
                   ocupado va con el anillo de marca (BusyLabel), como todo boton. */}
-              {!recalculating && <RefreshCw size={13} strokeWidth={2} />}
+              {!recalculating && <RefreshCw size={13} strokeWidth={1.5} />}
               <BusyLabel busy={recalculating} lang={lang} busyLabel={t('Recalculando...', 'Recomputing...')}>
                 {t('Recalcular', 'Recompute')}
               </BusyLabel>
             </button>}
             <button onClick={() => setShowDiag((v) => !v)}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--card-border)] bg-theme-tertiary hover:brightness-110 transition-[filter]"
-              style={{ color: showDiag ? 'var(--accent-blue-text)' : 'var(--text-muted)' }}
+              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors"
+              style={{ color: showDiag ? 'var(--accent-brand-text)' : 'var(--text-primary)' }}
               title={t('Ver qué hay guardado en cada cuenta de saldo',
                        'See what is actually stored in each balance account')}>
               {t('Diagnóstico', 'Diagnostic')}
@@ -2096,17 +2096,22 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
         ]
         return (
           <div className="px-4 pb-3">
-            {/* FASE RU: a 320 px tres columnas no caben con montos de seis cifras
-                (se cortaban). Bajo 420 px van una debajo de otra, a lo ancho. */}
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2 sm:gap-3">
-              {cards.map((c) => {
+            <div
+              className="grid grid-cols-3 rounded-xl border overflow-hidden"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
+            >
+              {cards.map((c, idx) => {
                 const delta = (c.prev != null && isFinite(c.prev)) ? c.val - c.prev : null
                 const good = delta == null || delta === 0 ? null : (delta > 0) === c.goodUp
                 return (
-                  <div key={c.key} className="rounded-xl p-2.5 sm:p-3 min-w-0" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{c.label}</div>
-                    <div className="text-sm sm:text-base font-bold tabular-nums break-words" style={{ color: 'var(--text-primary)' }}>{formatCurrency(c.val)}</div>
-                    <div className="text-xs tabular-nums break-words" style={{ color: good == null ? 'var(--text-muted)' : good ? 'var(--accent-green)' : 'var(--text-negative)' }}>
+                  <div
+                    key={c.key}
+                    className="p-2.5 sm:p-3 min-w-0"
+                    style={idx > 0 ? { borderLeft: '1px solid var(--border-hairline)' } : undefined}
+                  >
+                    <div className="text-[11px] sm:text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{c.label}</div>
+                    <div className="text-xs sm:text-base font-semibold font-mono tabular-nums break-words mt-0.5" style={{ color: 'var(--text-primary)' }}>{formatCurrency(c.val)}</div>
+                    <div className="text-[10px] sm:text-xs font-mono tabular-nums break-words mt-0.5" style={{ color: good == null ? 'var(--text-muted)' : good ? 'var(--accent-green)' : 'var(--text-negative)' }}>
                       {delta == null ? t('sin mes anterior', 'no prior month') : `${delta > 0 ? '+' : delta < 0 ? '-' : ''}${formatCurrency(Math.abs(delta))} ${t('vs mes anterior', 'vs last month')}`}
                     </div>
                   </div>
@@ -2135,7 +2140,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
         {/* CSS zoom (not transform: scale) — a transform creates a containing
             block that disables position:sticky on the name column at zoom ≠ 1. */}
         <div style={{ zoom }}>
-        <table className="sheet-table w-full text-sm border-collapse min-w-[600px]">
+        <table className="sheet-table w-full text-sm border-separate border-spacing-0 min-w-[600px]">
           <caption className="sr-only">{t('Valores históricos del portafolio por mes', 'Historical portfolio values by month')}</caption>
           <thead>
             {/* Sticky vertically (top-0) same as the name column is sticky
@@ -2146,16 +2151,16 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 it needs the highest z-index for the moment it visually
                 overlaps both the stuck header row and the stuck name column. */}
             <tr className="border-b border-[var(--border-color)] bg-theme-tertiary">
-              <th scope="col" className="text-left py-2.5 pl-4 pr-2 font-semibold text-xs uppercase tracking-wide sticky left-0 top-0 bg-theme-tertiary z-30 min-w-[112px] sm:min-w-[140px] max-w-[200px]" style={{ color: 'var(--text-muted)' }} />
+              <th scope="col" className="text-left py-2.5 pl-4 pr-2 font-semibold text-xs uppercase tracking-wide sticky left-0 top-0 z-30 min-w-[120px] sm:min-w-[152px] max-w-[200px]" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', borderBottom: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }} />
               {/* FASE RQ: el denominador se dice. Antes era el patrimonio NETO, así que la casa salía 127% en la Hoja y 72.2% en el tablero; ahora es el activo total, igual que el tablero. */}
-              <th scope="col" className="text-right py-2.5 px-1 font-semibold text-xs w-8 sticky top-0 bg-theme-tertiary z-20" style={{ color: 'var(--text-muted)' }} title={t('Porcentaje sobre tus activos totales (sin restar deudas), el mismo denominador que el tablero.', 'Percent of your total assets (debts not subtracted), the same denominator as the dashboard.')}>{t('% act.', '% assets')}</th>
-              {showOriginal && <th scope="col" className="text-center py-2.5 px-1 font-semibold text-xs w-10 sticky top-0 bg-theme-tertiary z-20" style={{ color: 'var(--text-muted)' }}>{t('Mon', 'Cur')}</th>}
+              <th scope="col" className="text-right py-2.5 px-1 font-semibold text-xs w-8 sticky top-0 z-10" style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-hairline)' }} title={t('Porcentaje sobre tus activos totales (sin restar deudas), el mismo denominador que el tablero.', 'Percent of your total assets (debts not subtracted), the same denominator as the dashboard.')}>{t('% act.', '% assets')}</th>
+              {showOriginal && <th scope="col" className="text-center py-2.5 px-1 font-semibold text-xs w-10 sticky top-0 z-10" style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-hairline)' }}>{t('Mon', 'Cur')}</th>}
               {months.map(mk => {
                 const isCurrent = mk === currentMonthKey
                 return (
-                  <th scope="col" key={mk} data-current-col={isCurrent ? '1' : undefined} className="text-right py-2.5 px-2 font-semibold text-xs w-32 sticky top-0 bg-theme-tertiary z-20" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--accent-blue-strong)' } : { color: 'var(--text-muted)' }}>
+                  <th scope="col" key={mk} data-current-col={isCurrent ? '1' : undefined} className="text-right py-2.5 px-2 font-semibold text-xs w-32 sticky top-0 z-10" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--text-primary)', borderTop: '2px solid var(--accent-brand)', borderBottom: '1px solid var(--border-hairline)' } : { backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-hairline)' }}>
                     {getColumnLabel(mk, lang, viewMode)}
-                    {isCurrent && <div className="text-xs font-normal" style={{ color: 'var(--accent-blue-soft)' }}>{t('actual', 'current')}</div>}
+                    {isCurrent && <div className="text-xs font-normal" style={{ color: 'var(--accent-brand-text)' }}>{t('actual', 'current')}</div>}
                   </th>
                 )
               })}
@@ -2164,7 +2169,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
 
           {categories.map(cat => {
             const isCollapsed = collapsed[cat.key]
-            const accent = CATEGORY_ACCENT[cat.key] || '#64748b'
+            const accent = CATEGORY_ACCENT[cat.key] || 'var(--text-muted)'
 
             // Pasivos no es una categoría de inversión: es lo único de la tabla
             // que RESTA del patrimonio en vez de sumar retorno. Un separador
@@ -2181,7 +2186,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 <tr className={`cursor-pointer hover:bg-[var(--bg-card-hover)] transition-colors bg-theme-surface ${isDebtsRow ? 'border-t-2' : 'border-t'}`}
                   style={{ borderTopColor: isDebtsRow ? accent : 'var(--border-color)' }}
                   {...pressable(() => toggleCat(cat.key), { role: null, expanded: !isCollapsed })}>
-                  <td className="py-3 pl-4 pr-2 sticky left-0 bg-theme-surface z-10" style={{ borderLeft: `3px solid ${accent}` }}>
+                  <td className="py-3 pl-4 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--bg-surface)', borderLeft: `3px solid ${accent}`, borderRight: '1px solid var(--border-hairline)' }}>
                     <div className="flex items-center gap-2">
                       <span className="text-xs w-3" style={{ color: 'var(--text-muted)' }}>{isCollapsed ? '>' : 'v'}</span>
                       <span className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>{cat.label}</span>
@@ -2284,7 +2289,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                       {showInst && (
                         <tr className="cursor-pointer hover:bg-[var(--bg-card-hover)] transition-colors bg-theme-surface border-t border-[var(--border-subtle)]"
                           {...pressable(() => toggleInst(instKey), { role: null, expanded: !isInstCollapsed })}>
-                          <td className="py-2 pl-8 pr-2 sticky left-0 bg-theme-surface z-10">
+                          <td className="py-2 pl-8 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }}>
                             <span className="font-semibold text-sm" style={{ color: 'var(--text-secondary)' }}>{inst.name}</span>
                             <span className="text-xs ml-1.5" style={{ color: 'var(--text-muted)' }}>{isInstCollapsed ? '>' : 'v'}</span>
                           </td>
@@ -2342,11 +2347,11 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                         const editLabel = t(`Valor de ${item.symbol || item.name || ''}`, `Value of ${item.symbol || item.name || ''}`)
                         const isEditing = editingItemId === item.id
                         const rowStyle = isEditing ? { backgroundColor: CURRENT_COL_BG, boxShadow: 'inset 0 0 0 2px var(--accent-blue-soft)' } : { backgroundColor: 'var(--bg-secondary)' }
-                        const stickyStyle = isEditing ? { backgroundColor: CURRENT_COL_BG } : { backgroundColor: 'var(--bg-secondary)' }
+                        const stickyStyle = isEditing ? { backgroundColor: CURRENT_COL_BG, borderRight: '1px solid var(--border-hairline)' } : { backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }
                         return (
                           <Fragment key={item.id || idx}>
                           <tr className="hover:bg-[var(--bg-card-hover)] transition-colors border-t border-[var(--border-subtle)]" style={rowStyle}>
-                            <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-10`} style={stickyStyle}>
+                            <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-20`} style={stickyStyle}>
                               <div className="flex items-center gap-2 min-w-0">
                                 {(onShowItemInfo || onEditItem) ? (
                                   <button className="text-sm line-clamp-2 sm:truncate break-words text-left hover:underline transition-colors" style={{ color: isEditing ? 'var(--accent-blue-strong)' : 'var(--text-primary)', fontWeight: isEditing ? 600 : undefined }} onClick={(e) => { e.stopPropagation(); (onShowItemInfo || onEditItem)(item) }}>
@@ -2526,7 +2531,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                           <tr className="border-t border-[var(--border-subtle)] cursor-pointer hover:bg-[var(--bg-card-hover)] transition-colors" style={{ backgroundColor: 'var(--bg-secondary)' }}
                             {...pressable(() => setShowClosed(p => ({ ...p, [instKey]: !p[instKey] })), { role: null, expanded: closedOpen })}
                             data-closed-toggle={instKey}>
-                            <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-10`} style={{ backgroundColor: 'var(--bg-secondary)' }}>
+                            <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-20`} style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }}>
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="text-xs w-3 shrink-0" style={{ color: 'var(--text-muted)' }}>{closedOpen ? 'v' : '>'}</span>
                                 <span className="text-sm italic truncate" style={{ color: 'var(--text-muted)' }}>
@@ -2551,7 +2556,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                           </tr>
                           {closedOpen && closedRows.map(cr => (
                             <tr key={cr.key} className="border-t border-[var(--border-subtle)]" style={{ backgroundColor: 'var(--bg-secondary)' }} data-closed-row={cr.symbol}>
-                              <td className={`py-2 ${showInst ? 'pl-16' : 'pl-12'} pr-2 sticky left-0 z-10`} style={{ backgroundColor: 'var(--bg-secondary)' }}>
+                              <td className={`py-2 ${showInst ? 'pl-16' : 'pl-12'} pr-2 sticky left-0 z-20`} style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }}>
                                 <div className="flex items-center gap-2 min-w-0">
                                   <span className="text-sm truncate" style={{ color: 'var(--text-secondary)' }}>{cr.symbol}</span>
                                   <span className="text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>{t('vendida', 'sold')}</span>
@@ -2584,7 +2589,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                           each item's own real, live value above. */}
                       {(!showInst || !isInstCollapsed) && hasIbkrUnknown && (
                         <tr className="border-t border-[var(--border-subtle)]" style={{ backgroundColor: 'var(--bg-secondary)' }}>
-                          <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-10`} style={{ backgroundColor: 'var(--bg-secondary)' }}>
+                          <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-20`} style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }}>
                             <span className="text-sm italic" style={{ color: 'var(--text-muted)' }}>
                               {t('Posiciones no identificadas', 'Unidentified positions')}
                             </span>
@@ -2625,7 +2630,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
             <tbody>
               <tr className="cursor-pointer transition-colors border-t-2 border-dashed border-[var(--border-color)] bg-theme-tertiary hover:brightness-95"
                 {...pressable(() => setShowRemoved(p => !p), { role: null, expanded: showRemoved })}>
-                <td className="py-2.5 pl-4 pr-2 sticky left-0 bg-theme-tertiary z-10" colSpan={2 + (showOriginal ? 1 : 0)}>
+                <td className="py-2.5 pl-4 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--bg-subtle)', borderRight: '1px solid var(--border-hairline)' }} colSpan={2 + (showOriginal ? 1 : 0)}>
                   <div className="flex items-center gap-2">
                     <span className="text-xs w-3" style={{ color: 'var(--text-muted)' }}>{showRemoved ? 'v' : '>'}</span>
                     <span className="font-semibold text-xs" style={{ color: 'var(--text-muted)' }}>{t('Activos anteriores', 'Previous assets')}</span>
@@ -2638,7 +2643,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
               </tr>
               {showRemoved && removedItems.map(ri => (
                 <tr key={ri.id} className="transition-colors border-t border-[var(--border-subtle)] hover:brightness-95" style={{ backgroundColor: 'var(--alert-warn-bg)' }}>
-                  <td className="py-2 pl-8 pr-2 sticky left-0 z-10" style={{ backgroundColor: 'var(--alert-warn-bg)' }}>
+                  <td className="py-2 pl-8 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--alert-warn-bg)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}>
                     <span className="text-sm" style={{ color: 'var(--text-muted)' }}>{ri.symbol}</span>
                   </td>
                   <td />
@@ -2671,7 +2676,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 const rate = data.original > 0 && data.usd > 0 && cur !== 'USD' ? (data.usd / data.original) : null
                 return (
                   <tr key={cur} className="border-t border-[var(--border-subtle)] bg-theme-surface" style={{ color: 'var(--text-muted)' }}>
-                    <td className="py-1.5 pl-8 pr-2 sticky left-0 bg-theme-surface z-10 text-xs">
+                    <td className="py-1.5 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}>
                       {cur}
                       {showOriginal && rate != null && (
                         <span className="ml-1.5" style={{ color: 'var(--text-muted)' }}>1 {cur} = {rate.toFixed(4)} USD</span>
@@ -2703,7 +2708,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 que ya alimentaba monthlyTotals), así que las tres filas no
                 pueden discrepar entre sí ni con la cifra de antes. */}
             <tr className="border-t-2 border-[var(--border-color)] bg-theme-tertiary">
-              <td className="py-2 pl-4 pr-2 sticky left-0 bg-theme-tertiary z-10">
+              <td className="py-2 pl-4 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--bg-subtle)', borderRight: '1px solid var(--border-hairline)' }}>
                 <span className="font-semibold text-sm" style={{ color: 'var(--text-secondary)' }}>{t('Activos', 'Assets')}</span>
               </td>
               <td />
@@ -2720,7 +2725,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
             </tr>
 
             <tr className="bg-theme-tertiary">
-              <td className="py-2 pl-4 pr-2 sticky left-0 bg-theme-tertiary z-10">
+              <td className="py-2 pl-4 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--bg-subtle)', borderRight: '1px solid var(--border-hairline)' }}>
                 <span className="font-semibold text-sm" style={{ color: 'var(--text-secondary)' }}>{t('Deudas', 'Debts')}</span>
               </td>
               <td />
@@ -2737,7 +2742,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
             </tr>
 
             <tr className="border-t-2 border-[var(--border-color)] bg-theme-tertiary">
-              <td className="py-3.5 pl-4 pr-2 sticky left-0 bg-theme-tertiary z-10">
+              <td className="py-3.5 pl-4 pr-2 sticky left-0 z-20" style={{ backgroundColor: 'var(--bg-subtle)', borderRight: '1px solid var(--border-hairline)' }}>
                 <span className="font-black text-base" style={{ color: 'var(--text-primary)' }}>{t('Patrimonio', 'Net Worth')}</span>
                 {showOriginal && (
                   <span className="text-xs ml-2 font-normal" style={{ color: 'var(--text-muted)' }}>({baseCurrency || 'USD'})</span>
@@ -2760,7 +2765,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
 
             {months.length >= 2 && (
               <tr className="bg-theme-surface border-t border-[var(--border-subtle)]">
-                <td className="py-2 pl-8 pr-2 sticky left-0 bg-theme-surface z-10 text-xs" style={{ color: 'var(--text-muted)' }} title={t('Cambio del total contra el período anterior. Es bruto: incluye depósitos, retiros y posiciones nuevas, no solo rendimiento. Un salto grande suele ser dinero que entró o una cuenta agregada.', 'Change in the total versus the previous period. Gross: includes deposits, withdrawals and new positions, not just performance. A big jump is usually money that came in or an account that was added.')}>
+                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }} title={t('Cambio del total contra el período anterior. Es bruto: incluye depósitos, retiros y posiciones nuevas, no solo rendimiento. Un salto grande suele ser dinero que entró o una cuenta agregada.', 'Change in the total versus the previous period. Gross: includes deposits, withdrawals and new positions, not just performance. A big jump is usually money that came in or an account that was added.')}>
                   {viewMode === 'yoy' ? t('Retorno Anual (bruto)', 'Annual Return (gross)') : t('Retorno Mensual (bruto)', 'Monthly Return (gross)')}
                 </td>
                 <td />
@@ -2785,7 +2790,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
             )}
             {returnYTD != null && (
               <tr className="bg-theme-surface border-t border-[var(--border-subtle)]">
-                <td className="py-2 pl-8 pr-2 sticky left-0 bg-theme-surface z-10 text-xs" style={{ color: 'var(--text-muted)' }}>
+                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}>
                   {lang === 'es' ? 'Rendimiento YTD' : 'Return YTD'}
                 </td>
                 <td />
@@ -2810,7 +2815,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 instead of repeating a January that isn't even on screen. */}
             {viewMode === 'monthly' && janTotal && grandTotal > 0 && (
               <tr className="bg-theme-surface border-t border-[var(--border-subtle)]">
-                <td className="py-2 pl-8 pr-2 sticky left-0 bg-theme-surface z-10 text-xs" style={{ color: 'var(--text-muted)' }}
+                <td className="py-2 pl-8 pr-2 sticky left-0 z-20 text-xs" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)', boxShadow: 'inset -1px 0 0 var(--border-hairline)' }}
                   title={t('Cambio del total de esta hoja contra enero. Incluye aportes y retiros; el YTD del tablero mide solo el rendimiento de los activos.', 'Change of this sheet\'s total against January. Includes deposits and withdrawals; the dashboard YTD measures asset performance only.')}>
                   {t('Variación del patrimonio desde enero', 'Net worth change since January')}
                 </td>

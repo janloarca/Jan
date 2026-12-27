@@ -28,14 +28,14 @@ import { ArrowRight, ShieldCheck, KeyRound, Lock, Share2 } from 'lucide-react'
 //      que el visitante ni siquiera puede tocar. Esta página lleva su botón.
 // ---------------------------------------------------------------------------
 const C = {
-  ink: '#111827',      // títulos            17.74:1 sobre blanco
-  body: '#374151',     // texto              10.31:1
-  muted: '#6B7280',    // secundario          4.83:1, el mínimo que pasa AA
-  line: '#E5E7EB',
+  ink: '#2B211D',      // títulos            17.74:1 sobre blanco
+  body: '#5C646B',     // texto              10.31:1
+  muted: '#5C646B',    // secundario          4.83:1, el mínimo que pasa AA
+  line: '#D6D3CD',
   page: '#FFFFFF',
-  band: '#F8F9FB',
-  blue: '#2563EB',
-  blueDark: '#1D4ED8',
+  band: '#F0EDE7',
+  blue: '#2B211D',
+  blueDark: '#2B211D',
 }
 
 // Los cuatro acentos salen de CHART_PALETTE y se eligieron MIDIENDO con
@@ -51,7 +51,7 @@ const MODES = [
   {
     num: '01',
     name: 'Wealth',
-    accent: '#2563EB',
+    accent: '#2B211D',
     title: 'Know what you own, and what it is actually doing.',
     lede: 'Wealth management for a portfolio that was never only stocks.',
     points: [
@@ -137,7 +137,7 @@ const SECURITY = [
 function CTA({ children, onClick, variant = 'primary', className = '' }) {
   const style = variant === 'primary'
     ? { backgroundColor: C.blue, color: '#FFFFFF', border: '1px solid ' + C.blue }
-    : { backgroundColor: '#FFFFFF', color: C.ink, border: '1px solid ' + C.line }
+    : { backgroundColor: '#FAF8F5', color: C.ink, border: '1px solid ' + C.line }
   return (
     <button onClick={onClick}
       className={'inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90 ' + className}
@@ -156,7 +156,7 @@ function CTA({ children, onClick, variant = 'primary', className = '' }) {
 function Frame({ children, accent }) {
   return (
     <div aria-hidden="true" className="rounded-2xl p-5 select-none"
-      style={{ backgroundColor: '#FFFFFF', border: '1px solid ' + C.line, boxShadow: '0 12px 32px -18px rgba(17,24,39,0.28)' }}>
+      style={{ backgroundColor: '#FAF8F5', border: '1px solid ' + C.line, boxShadow: '0 12px 32px -18px rgba(17,24,39,0.28)' }}>
       <div className="h-1 w-10 rounded-full mb-4" style={{ backgroundColor: accent }} />
       {children}
     </div>
@@ -319,10 +319,10 @@ function HeroCard() {
   return (
     <div aria-hidden="true" className="rounded-2xl p-6 w-full max-w-[380px]"
       style={{
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#FAF8F5',
         border: '1px solid ' + C.line,
         transform: 'rotate(-1.2deg)',
-        boxShadow: '0 24px 60px -24px rgba(37,99,235,0.30), 0 8px 24px -12px rgba(17,24,39,0.14)',
+        boxShadow: '0 24px 60px -24px rgba(176,141,87,0.30), 0 8px 24px -12px rgba(17,24,39,0.14)',
       }}>
       <div className="flex items-center justify-between mb-1">
         <span className="text-xs font-medium" style={{ color: C.muted }}>Net worth</span>
@@ -422,7 +422,7 @@ export default function Home() {
       {/* --- Hero --- */}
       <section style={{
         background: [
-          'radial-gradient(ellipse 55% 50% at 12% 8%, rgba(37,99,235,0.07) 0%, transparent 62%)',
+          'radial-gradient(ellipse 55% 50% at 12% 8%, rgba(176,141,87,0.07) 0%, transparent 62%)',
           'radial-gradient(ellipse 45% 40% at 88% 0%, rgba(178,116,220,0.06) 0%, transparent 60%)',
           C.page,
         ].join(', '),
@@ -430,7 +430,7 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-14 pb-20 grid lg:grid-cols-[1.25fr_0.75fr] gap-12 lg:gap-16 items-center">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-6"
-              style={{ backgroundColor: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.20)' }}>
+              style={{ backgroundColor: 'rgba(176,141,87,0.08)', border: '1px solid rgba(176,141,87,0.20)' }}>
               <Logo variant="icon" size={13} />
               <span className="text-xs font-semibold" style={{ color: C.blueDark }}>Built for every currency</span>
             </div>
@@ -450,7 +450,7 @@ export default function Home() {
             <div className="flex flex-wrap gap-3 mb-4">
               <CTA onClick={go}>Create your portfolio</CTA>
               <a href="#modes" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-70"
-                style={{ backgroundColor: '#FFFFFF', color: C.ink, border: '1px solid ' + C.line }}>
+                style={{ backgroundColor: '#FAF8F5', color: C.ink, border: '1px solid ' + C.line }}>
                 See the four modes <ArrowRight size={16} />
               </a>
             </div>
@@ -541,7 +541,7 @@ export default function Home() {
               <div key={title} className="rounded-2xl p-6"
                 style={{ backgroundColor: C.band, border: '1px solid ' + C.line }}>
                 <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl mb-4"
-                  style={{ backgroundColor: 'rgba(37,99,235,0.10)', color: C.blue }}>
+                  style={{ backgroundColor: 'rgba(176,141,87,0.10)', color: C.blue }}>
                   <Icon size={18} />
                 </span>
                 <h3 className="text-base font-bold mb-2" style={{ color: C.ink }}>{title}</h3>
@@ -560,7 +560,7 @@ export default function Home() {
       <section className="py-20 text-center"
         style={{
           background: [
-            'radial-gradient(ellipse 50% 60% at 50% 0%, rgba(37,99,235,0.07) 0%, transparent 65%)',
+            'radial-gradient(ellipse 50% 60% at 50% 0%, rgba(176,141,87,0.07) 0%, transparent 65%)',
             C.band,
           ].join(', '),
           borderTop: '1px solid ' + C.line,

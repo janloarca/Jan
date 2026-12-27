@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { Bell, Calendar, BarChart2, TrendingUp, Banknote, X } from 'lucide-react'
 import { formatCurrency, getItemPrice, getMaturityInfo } from './utils'
 import { isNotificationSupported, getNotificationPermission, requestNotificationPermission, checkAndNotify } from '@/lib/notifications'
 
@@ -46,7 +47,7 @@ export default function NotificationCenter({ items, transactions, lang, settings
           notifs.push({
             id: urgent ? `mat-${it.id}-urgent` : `mat-${it.id}`,
             type: urgent ? 'urgent' : 'warning',
-            icon: '📅',
+            icon: 'calendar',
             textEs: `${it.name || it.symbol} vence en ${info.label}`,
             textEn: `${it.name || it.symbol} matures in ${info.label}`,
             value: (it.quantity || 1) * getItemPrice(it),
@@ -67,7 +68,7 @@ export default function NotificationCenter({ items, transactions, lang, settings
           notifs.push({
             id: `val-${it.id}-${Math.floor(daysSince / 180)}`,
             type: 'info',
-            icon: '📊',
+            icon: 'chart',
             textEs: `${it.name || it.symbol}: valuación manual tiene ${Math.floor(daysSince / 30)} meses`,
             textEn: `${it.name || it.symbol}: manual valuation is ${Math.floor(daysSince / 30)} months old`,
           })
@@ -80,7 +81,7 @@ export default function NotificationCenter({ items, transactions, lang, settings
           notifs.push({
             id: `rate-${it.id}`,
             type: 'info',
-            icon: '📈',
+            icon: 'trend',
             textEs: `${it.name || it.symbol}: spread de tasa amplio (${it.rateMin}%-${it.rateMax}%)`,
             textEn: `${it.name || it.symbol}: wide rate spread (${it.rateMin}%-${it.rateMax}%)`,
           })
@@ -125,7 +126,7 @@ export default function NotificationCenter({ items, transactions, lang, settings
       notifs.push({
         id: `div-recent-${latestDiv}`,
         type: 'positive',
-        icon: '💰',
+        icon: 'coins',
         textEs: `${recentDivs.length} dividendo(s) recibido(s) esta semana: ${shown}`,
         textEn: `${recentDivs.length} dividend(s) received this week: ${shown}`,
       })
@@ -172,11 +173,11 @@ export default function NotificationCenter({ items, transactions, lang, settings
     <div className="space-y-1.5">
       {isNotificationSupported() && pushPermission === 'default' && (
         <div className="flex items-center gap-2 px-3 py-2 rounded-lg border text-xs"
-          style={{ backgroundColor: 'rgba(37,99,235,0.08)', borderColor: 'rgba(37,99,235,0.2)', color: 'var(--accent-blue-text)', backdropFilter: 'var(--glass-blur)', WebkitBackdropFilter: 'var(--glass-blur)' }}>
-          <span>🔔</span>
+          style={{ backgroundColor: 'var(--alert-info-bg)', borderColor: 'var(--alert-info-border)', color: 'var(--alert-info-icon)' }}>
+          <Bell size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
           <span className="flex-1">{t('Activa notificaciones para alertas de pagos y vencimientos', 'Enable notifications for payment and maturity alerts')}</span>
           <button onClick={handleEnablePush} className="px-2 py-1 rounded text-xs font-medium transition-colors hover:opacity-90"
-            style={{ backgroundColor: 'var(--accent-blue)', color: '#fff' }}>
+            style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)' }}>
             {t('Activar', 'Enable')}
           </button>
         </div>
@@ -185,11 +186,14 @@ export default function NotificationCenter({ items, transactions, lang, settings
         const s = typeStyles[n.type] || typeStyles.info
         return (
           <div key={n.id} className="flex items-center gap-2 px-3 py-2 rounded-lg border text-xs"
-            style={{ backgroundColor: s.bg, borderColor: s.border, color: s.color, backdropFilter: 'var(--glass-blur)', WebkitBackdropFilter: 'var(--glass-blur)' }}>
-            <span>{n.icon}</span>
+            style={{ backgroundColor: s.bg, borderColor: s.border, color: s.color }}>
+            {n.icon === 'coins' ? <Banknote size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+              : n.icon === 'calendar' ? <Calendar size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+              : n.icon === 'chart' ? <BarChart2 size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+              : <TrendingUp size={15} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />}
             <span className="flex-1">{lang === 'es' ? n.textEs : n.textEn}</span>
             {n.value && <span className="font-medium shrink-0">{formatCurrency(n.value)}</span>}
-            <button onClick={() => dismiss(n.id)} className="opacity-40 hover:opacity-100 ml-1">×</button>
+            <button onClick={() => dismiss(n.id)} aria-label={t('Descartar', 'Dismiss')} className="opacity-60 hover:opacity-100 ml-1 px-1 text-sm leading-none">×</button>
           </div>
         )
       })}

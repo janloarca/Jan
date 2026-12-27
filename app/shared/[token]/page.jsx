@@ -143,7 +143,7 @@ function SharedDashboard({ data, lang, t, toggleLang }) {
   // leyendo `chispudo-theme`. Arrancar en 'dark' a ciegas dejaba el estado
   // mintiendo (ícono de sol sobre una página clara) y el primer clic sin
   // efecto visible, porque ponía el tema que ya estaba puesto.
-  const [theme, setTheme] = useState('dark')
+  const [theme, setTheme] = useState('light')
   useEffect(() => {
     const applied = document.documentElement.getAttribute('data-theme')
     if (applied === 'light' || applied === 'dark') setTheme(applied)

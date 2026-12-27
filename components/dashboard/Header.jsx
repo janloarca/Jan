@@ -128,8 +128,8 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
   const tourFor = (key) => (key === 'import' ? 'header-import' : undefined)
 
   return (
-    <header className="border-b sticky top-0 z-20 bg-theme-base\/95"
-      style={{ borderColor: 'var(--card-border)', paddingTop: 'env(safe-area-inset-top, 0px)', backdropFilter: 'var(--glass-blur)', WebkitBackdropFilter: 'var(--glass-blur)' }}>
+    <header className="border-b sticky top-0 z-20"
+      style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-hairline)', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       <div className="max-w-7xl mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14">
           <div className="flex items-center gap-2 md:gap-4 min-w-0">
@@ -137,7 +137,7 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
 
             {/* Navigation — segmented control */}
             <nav className="hidden sm:flex items-center gap-0.5 p-1 rounded-[10px] min-w-0 overflow-x-auto"
-              style={{ backgroundColor: 'var(--bg-tertiary)', scrollbarWidth: 'none' }}
+              style={{ backgroundColor: 'var(--bg-subtle)', scrollbarWidth: 'none' }}
               aria-label={lang === 'es' ? 'Navegación principal' : 'Main navigation'} data-tour="nav">
               {navItems.map(item => {
                 const active = pathname === item.href || (item.href === '/asesor' && pathname.startsWith('/asesor/'))
@@ -146,7 +146,7 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
                     aria-current={active ? 'page' : undefined}
                     className="px-1.5 md:px-1 lg:px-4 py-1.5 text-body font-medium rounded-lg transition-all whitespace-nowrap shrink-0"
                     style={active
-                      ? { backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }
+                      ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', boxShadow: 'var(--shadow-card)' }
                       : { color: 'var(--text-muted)' }}>
                     {item.label}
                   </Link>
@@ -163,7 +163,7 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
                 aria-label={lang === 'es' ? 'Buscar' : 'Search'}
                 className="hidden lg:flex items-center gap-1.5 px-3 h-9 text-caption rounded-lg border transition-colors hover:bg-theme-elevated"
                 style={{ color: 'var(--text-muted)', borderColor: 'var(--card-border)' }}>
-                <Search size={12} />
+                <Search size={13} strokeWidth={1.5} />
                 <kbd className="text-micro" style={{ color: 'var(--text-muted)' }}>{typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'}</kbd>
               </button>
             )}
@@ -195,7 +195,7 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
                     : (lang === 'es' ? 'Sincronizar IBKR ahora' : 'Sync IBKR now')}
                 className="relative overflow-hidden px-2.5 h-9 text-xs font-medium rounded-full border transition-colors flex items-center gap-1.5 disabled:cursor-default"
                 style={ibkrAutoSyncing
-                  ? { color: 'var(--accent-blue-text)', borderColor: 'rgba(79,70,229,0.3)', backgroundColor: 'rgba(79,70,229,0.08)' }
+                  ? { color: 'var(--accent-brand-text)', borderColor: 'var(--accent-brand)', backgroundColor: 'var(--bg-subtle)' }
                   : ibkrNeedsAttention
                     // Was a hardcoded light-theme hex triplet with no dark-mode
                     // counterpart — the "needs attention" pill rendered light-theme
@@ -243,7 +243,7 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
                 <button onClick={() => setNewMenuOpen((v) => !v)}
                   aria-haspopup="menu" aria-expanded={newMenuOpen}
                   aria-label={lang === 'es' ? 'Agregar' : 'Add'}
-                  className="btn-primary text-body" data-tour="header-new">
+                  className="btn-primary text-body !rounded-full" data-tour="header-new">
                   {/* A 320 px el header no cabe con la etiqueta: queda el +,
                       y el aria-label ya dice "Agregar". */}
                   <Plus size={14} /> <span className="hidden min-[400px]:inline">{lang === 'es' ? 'Nuevo' : 'New'}</span>
@@ -305,7 +305,7 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
               style={iconBtnStyle}
               data-tour="header-settings"
               aria-label={lang === 'es' ? 'Configuración' : 'Settings'}>
-              <Settings size={16} />
+              <Settings size={17} strokeWidth={1.5} />
             </button>
 
             <button onClick={onSignOut} aria-label={lang === 'es' ? 'Cerrar sesión' : 'Log out'}

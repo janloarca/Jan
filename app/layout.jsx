@@ -52,8 +52,8 @@ export const viewport = {
   // enfocar un campo ya lo evita la regla de 16px de globals.css.
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#0A0A12' },
-    { media: '(prefers-color-scheme: light)', color: '#F8F9FB' },
+    { media: '(prefers-color-scheme: dark)', color: '#1F1916' },
+    { media: '(prefers-color-scheme: light)', color: '#EFECE6' },
   ],
 }
 
@@ -68,10 +68,12 @@ export default function RootLayout({ children }) {
       try { window.__CHISPU_BUILD = '${buildId}'; } catch(e) {}
       try {
         var saved = localStorage.getItem('chispudo-theme');
-        // Default matches the dashboard's default ('dark') — a different default here
-        // made /finances and /spreadsheet load light while the dashboard loaded dark.
-        var theme = 'dark';
-        if (saved === 'light') {
+        // Default is light mode (editorial design spec); saved user preferences
+        // ('dark', 'light', 'system') are respected.
+        var theme = 'light';
+        if (saved === 'dark') {
+          theme = 'dark';
+        } else if (saved === 'light') {
           theme = 'light';
         } else if (saved === 'system') {
           theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -96,7 +98,7 @@ export default function RootLayout({ children }) {
             new MutationObserver(applyMeta).observe(document.head, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['content'] });
           }
         } catch (e) {}
-        var tc = theme === 'light' ? '#F8F9FB' : '#0A0A12';
+        var tc = theme === 'light' ? '#EFECE6' : '#1F1916';
         var metas = document.querySelectorAll('meta[name="theme-color"]');
         metas.forEach(function(m) { m.setAttribute('content', tc); });
         // Fondo del documento ANTES de que pinte nada: sin esto, al abrir la
@@ -159,7 +161,7 @@ export default function RootLayout({ children }) {
   `
 
   return (
-    <html lang="es" data-theme="dark" suppressHydrationWarning>
+    <html lang="es" data-theme="light" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -171,7 +173,8 @@ export default function RootLayout({ children }) {
             neutro: `font-extrabold` tiene CERO usos, `text-display` (que lo
             especifica) tiene CERO usos, y su único consumidor era Logo.jsx,
             que pasa a 900, ya cargado. Mismo número de archivos de fuente. */}
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* AdSense loader + site-verification snippet. Site-wide so Google's crawler
             can verify on public pages (the dashboard is behind auth). With Auto Ads

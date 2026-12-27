@@ -221,7 +221,7 @@ export default function GoalTracker({ netWorth, totalAssets = null, investableAs
             </div>
             <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
               <div className="h-full rounded-full bar-fill"
-                style={{ width: `${incomePct}%`, background: 'linear-gradient(90deg, var(--accent-blue), var(--accent-blue-soft))' }} />
+                style={{ width: `${incomePct}%`, backgroundColor: 'var(--accent-brand)' }} />
             </div>
             <div className="flex justify-between mt-1">
               <span className="text-xs text-slate-500">{formatCurrency(effectiveIncome)}</span>
@@ -240,7 +240,7 @@ export default function GoalTracker({ netWorth, totalAssets = null, investableAs
             </div>
             <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
               <div className="h-full rounded-full bar-fill"
-                style={{ width: `${portfolioPct}%`, background: 'linear-gradient(90deg, var(--accent-blue), var(--accent-blue-soft))' }} />
+                style={{ width: `${portfolioPct}%`, backgroundColor: 'var(--text-primary)' }} />
             </div>
             <div className="flex justify-between mt-1">
               <span className="text-xs text-slate-500">{formatCurrency(portfolioNow)}</span>

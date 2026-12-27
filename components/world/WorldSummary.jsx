@@ -14,15 +14,15 @@ export default function WorldSummary({ world, lang, baseCurrency }) {
     <div className="card p-3 sm:p-4 flex flex-wrap items-baseline gap-x-6 gap-y-1">
       <div className="min-w-0">
         <span className="text-caption mr-2" style={{ color: 'var(--text-muted)' }}>{t('Tamaño de portafolio', 'Portfolio size')}</span>
-        <span className="text-h2 font-semibold tabular-nums" style={{ color: 'var(--text-primary)' }}>{formatCompact(world.total, baseCurrency)}</span>
+        <span className="text-h2 font-mono font-medium tabular-nums" style={{ color: 'var(--text-primary)' }}>{formatCompact(world.total, baseCurrency)}</span>
       </div>
       {world.returnPct != null && (
         <div className="min-w-0">
           <span className="text-caption mr-2" style={{ color: 'var(--text-muted)' }}>{t('Rendimiento desde el costo', 'Return since cost')}</span>
-          <span className="text-h2 font-semibold tabular-nums" style={{ color: TONE[tone] || 'var(--text-primary)' }}>
+          <span className="text-h2 font-mono font-medium tabular-nums" style={{ color: TONE[tone] || 'var(--text-primary)' }}>
             {formatReturn(world.returnPct)}
           </span>
-          <span className="text-micro ml-2 tabular-nums" style={{ color: 'var(--text-muted)' }}>{world.gain > 0 ? '+' : ''}{formatCompact(world.gain, baseCurrency)}</span>
+          <span className="text-micro font-mono ml-2 tabular-nums" style={{ color: 'var(--text-secondary)' }}>{world.gain > 0 ? '+' : ''}{formatCompact(world.gain, baseCurrency)}</span>
         </div>
       )}
       <div className="text-caption" style={{ color: 'var(--text-muted)' }}>

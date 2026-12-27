@@ -22,8 +22,8 @@ import { ChevronDown } from 'lucide-react'
 // Con la columna común el ancho es el de siempre; sin ella (un mes cuyo ingreso
 // no sostiene un denominador, ver lib/financePnl.js) esa pista se quita en vez
 // de quedar vacía: son 3rem que el rótulo de la categoría gana.
-const COLS = 'minmax(0,1fr) 5.4rem 3rem 3.1rem'
-const COLS_NO_PCT = 'minmax(0,1fr) 5.4rem 3.1rem'
+const COLS = 'minmax(0,1fr) 6rem 2.75rem 3.2rem'
+const COLS_NO_PCT = 'minmax(0,1fr) 6.2rem 3.2rem'
 
 function fmtQ(v, lang) {
   const n = Math.round((v || 0) * 100) / 100
@@ -39,7 +39,7 @@ function Pct({ value }) {
   if (value == null || !isFinite(value)) return <span aria-hidden="true" />
   const shown = Math.abs(value) < 10 ? value.toFixed(1) : value.toFixed(0)
   return (
-    <span className="text-right font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
+    <span className="text-right text-[11px] font-mono tabular-nums whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>
       {shown}%
     </span>
   )
@@ -49,10 +49,13 @@ function Delta({ pct, comparable, title, goodWhenDown = true }) {
   if (!comparable || pct == null || !isFinite(pct)) return <span aria-hidden="true" />
   const up = pct >= 0
   const good = goodWhenDown ? !up : up
-  const color = Math.abs(pct) < 5 ? 'var(--text-muted)'
+  const flat = Math.abs(pct) < 5
+  const color = flat ? 'var(--text-muted)'
     : good ? 'var(--accent-green)' : 'var(--alert-warn-icon)'
+  const bg = flat ? 'transparent'
+    : good ? 'var(--alert-success-bg)' : 'var(--alert-warn-bg)'
   return (
-    <span className="text-right font-mono tabular-nums" style={{ color }} title={title}>
+    <span className="justify-self-end text-right text-[11px] font-mono tabular-nums whitespace-nowrap px-1.5 py-0.5 rounded-full" style={{ color, backgroundColor: bg }} title={title}>
       {up ? '↑' : '↓'}{Math.abs(pct).toFixed(0)}%
     </span>
   )
@@ -64,9 +67,9 @@ function Row({ row, lang, momTitle, goodWhenDown, cols, showPct }) {
     <li className="grid items-center gap-x-2 py-[3px] text-[11px]" style={{ gridTemplateColumns: cols }}>
       <span className="flex items-center gap-1.5 min-w-0" style={{ color: 'var(--text-secondary)' }}>
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} aria-hidden="true" />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 whitespace-normal break-words leading-tight">{label}</span>
       </span>
-      <span className="text-right font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>{fmtQ(row.amount, lang)}</span>
+      <span className="text-right font-mono tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{fmtQ(row.amount, lang)}</span>
       {showPct && <Pct value={row.pctOfIncome} />}
       <Delta pct={row.momPct} comparable={row.comparable} title={momTitle} goodWhenDown={goodWhenDown} />
     </li>
@@ -84,7 +87,7 @@ function Section({ title, hint, section, lang, momTitle, goodWhenDown = true, op
         onClick={() => rows.length > 0 && setOpen((v) => !v)}
         aria-expanded={rows.length > 0 ? open : undefined}
         disabled={rows.length === 0}
-        className={`w-full grid items-center gap-x-2 py-1.5 text-left ${rows.length > 0 ? 'cursor-pointer' : 'cursor-default'}`}
+        className={`w-full grid items-center gap-x-2 py-1.5 text-left text-[11px] ${rows.length > 0 ? 'cursor-pointer' : 'cursor-default'}`}
         style={{ gridTemplateColumns: cols }}
       >
         <span className="flex items-center gap-1.5 min-w-0">
@@ -99,7 +102,7 @@ function Section({ title, hint, section, lang, momTitle, goodWhenDown = true, op
               style={{ color: 'var(--text-muted)', transform: open ? 'rotate(180deg)' : 'none' }} />
           )}
         </span>
-        <span className="text-right text-xs font-semibold font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+        <span className="text-right text-xs font-semibold font-mono tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
           {fmtQ(section?.total, lang)}
         </span>
         {showPct && <Pct value={section?.pctOfIncome} />}
