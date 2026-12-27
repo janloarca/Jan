@@ -279,7 +279,7 @@ export default function LedgerSyncModal({ onClose, onSyncComplete, lang = 'es' }
 
         {step === 'input' && (
           <div className="p-6 space-y-4">
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
+            <div className="rounded-lg p-3" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-hairline)' }}>
               <p className="text-xs text-blue-400 font-medium mb-1">{t('Cómo funciona:', 'How it works:')}</p>
               <p className="text-xs text-blue-300/80">
                 {t(
@@ -340,7 +340,7 @@ export default function LedgerSyncModal({ onClose, onSyncComplete, lang = 'es' }
             )}
 
             <button onClick={handleSync} disabled={syncing}
-              className="w-full py-2.5 bg-blue-600 rounded-lg hover:bg-blue-500 disabled:opacity-50 transition-colors text-sm font-medium flex items-center justify-center gap-2" style={{ color: '#ffffff' }}>
+              className="w-full py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity text-sm font-medium flex items-center justify-center gap-2" style={{ backgroundColor: 'var(--accent-blue)', color: 'var(--text-on-primary, #FAF8F5)' }}>
               <BusyLabel busy={syncing} lang={lang} busyLabel={t('Leyendo blockchain...', 'Reading blockchain...')}>
                 {t('Leer blockchain', 'Read blockchain')}
               </BusyLabel>
@@ -350,7 +350,7 @@ export default function LedgerSyncModal({ onClose, onSyncComplete, lang = 'es' }
 
         {step === 'preview' && results && (
           <div className="p-6 space-y-4">
-            <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-3">
+            <div className="rounded-lg p-3" style={{ backgroundColor: 'var(--positive-soft, #EBF3EE)', border: '1px solid var(--positive-border, #C9DFD2)' }}>
               <p className="text-sm text-emerald-400 font-medium">{t('Lo que encontramos', 'What we found')}</p>
             </div>
 
@@ -420,7 +420,7 @@ export default function LedgerSyncModal({ onClose, onSyncComplete, lang = 'es' }
                 {t('Atrás', 'Back')}
               </button>
               <button onClick={handleConfirm} disabled={importing}
-                className="flex-1 py-2.5 bg-emerald-600 rounded-lg hover:bg-emerald-500 transition-colors text-sm font-medium disabled:opacity-60" style={{ color: '#ffffff' }}>
+                className="flex-1 py-2.5 rounded-lg hover:opacity-90 transition-opacity text-sm font-medium disabled:opacity-60" style={{ backgroundColor: 'var(--accent-green)', color: 'var(--text-on-primary)' }}>
                 <BusyLabel busy={importing} lang={lang}>
                   {t('Importar', 'Import')} ({results.results.length})
                 </BusyLabel>

@@ -1506,7 +1506,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = viewMode === 'yoy' ? 'chispudo-spreadsheet-anual.csv' : `chispudo-spreadsheet-${selectedYear}.csv`
+    a.download = viewMode === 'yoy' ? 'chispu-spreadsheet-anual.csv' : `chispu-spreadsheet-${selectedYear}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }, [categories, months, currentMonthKey, historicalItems, monthlyTotals, grandTotal, selectedYear, lang, viewMode, closedRowsFor])
@@ -1624,7 +1624,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = isYoy ? 'chispudo-spreadsheet-anual.xlsx' : `chispudo-spreadsheet-${selectedYear}.xlsx`
+    a.download = isYoy ? 'chispu-spreadsheet-anual.xlsx' : `chispu-spreadsheet-${selectedYear}.xlsx`
     a.click()
     URL.revokeObjectURL(url)
   }, [categories, months, currentMonthKey, historicalItems, monthlyTotals, grandTotal, fallbackMonths, selectedYear, lang, viewMode, baseCurrency, closedRowsFor])

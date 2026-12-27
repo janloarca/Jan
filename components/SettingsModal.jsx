@@ -836,7 +836,7 @@ export default function SettingsModal({ onClose, settings, onSaveSettings, onDel
                       <span className="shrink-0 text-xs font-medium px-2 py-1 bg-red-500/10 rounded" style={{ color: 'var(--text-negative)' }}>{t('Bloqueado', 'Blocked')}</span>
                     ) : (
                       <button onClick={async () => { await requestNotificationPermission(); }}
-                        className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-blue-500 transition-colors" style={{ color: '#ffffff', backgroundColor: 'var(--accent-blue)' }}>
+                        className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-lg hover:opacity-90 transition-opacity" style={{ color: 'var(--text-on-primary, #FAF8F5)', backgroundColor: 'var(--accent-blue)' }}>
                         {t('Activar', 'Enable')}
                       </button>
                     )}

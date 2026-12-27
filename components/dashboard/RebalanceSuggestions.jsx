@@ -107,7 +107,7 @@ export default function RebalanceSuggestions({ items, netWorth, goals, onSaveGoa
             </span>
           )}
           {isBalanced ? (
-            <span className="text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+            <span className="text-xs px-2 py-0.5 rounded-full" style={{ color: 'var(--accent-green)', backgroundColor: 'var(--positive-soft, #EBF3EE)' }}>
               {t('Balanceado', 'Balanced')}
             </span>
           ) : (

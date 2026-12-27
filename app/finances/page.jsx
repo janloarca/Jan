@@ -361,7 +361,7 @@ export default function FinancesPage() {
     // módulo, que sale del monto crudo: ver lib/financeCsv.js.
     downloadCsv(
       financeReportCsv(monthTransactions, { currency: FINANCE_CURRENCY }),
-      `chispudo-finances-${year}-${String(month + 1).padStart(2, '0')}.csv`,
+      `chispu-finances-${year}-${String(month + 1).padStart(2, '0')}.csv`,
     )
   }
 

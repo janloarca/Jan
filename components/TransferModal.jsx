@@ -300,7 +300,7 @@ export default function TransferModal({ onClose, onTransfer, onAddTransaction, e
               </div>
             ))}
             <button type="button" onClick={onClose}
-              className="w-full py-2.5 bg-blue-600 rounded-lg hover:bg-blue-500 transition-colors text-sm font-medium" style={{ color: '#ffffff' }}>
+              className="w-full py-2.5 rounded-lg hover:opacity-90 transition-opacity text-sm font-medium" style={{ backgroundColor: 'var(--accent-blue)', color: 'var(--text-on-primary, #FAF8F5)' }}>
               {t('Cerrar', 'Close')}
             </button>
           </div>
@@ -448,7 +448,7 @@ export default function TransferModal({ onClose, onTransfer, onAddTransaction, e
               {t('Cancelar', 'Cancel')}
             </button>
             <button type="submit" disabled={saving}
-              className="flex-1 py-2.5 bg-blue-600 rounded-lg hover:bg-blue-500 disabled:opacity-50 transition-colors text-sm font-medium" style={{ color: '#ffffff' }}>
+              className="flex-1 py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity text-sm font-medium" style={{ backgroundColor: 'var(--accent-blue)', color: 'var(--text-on-primary, #FAF8F5)' }}>
               {<BusyLabel busy={saving} lang={lang}>{t('Transferir', 'Transfer')}</BusyLabel>}
             </button>
           </div>

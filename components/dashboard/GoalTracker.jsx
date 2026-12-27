@@ -196,7 +196,7 @@ export default function GoalTracker({ netWorth, totalAssets = null, investableAs
               className="w-full px-3 py-2 bg-theme-base border border-glass-border rounded-lg text-sm text-white focus:outline-none focus:border-blue-500/50" />
           </div>
           <button onClick={handleSave} disabled={hasProblem}
-            className="w-full py-2 bg-blue-600 rounded-lg hover:bg-blue-500 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" style={{ color: '#ffffff' }}>
+            className="w-full py-2 rounded-lg hover:opacity-90 transition-opacity text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" style={{ backgroundColor: 'var(--accent-blue)', color: 'var(--text-on-primary, #FAF8F5)' }}>
             {t('Guardar metas', 'Save goals')}
           </button>
         </div>
