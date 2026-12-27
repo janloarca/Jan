@@ -51,13 +51,19 @@ export default function GlobalBoard({ global, loading, error, lang, t, metric = 
             {t(`Anónimo: solo un seudónimo y tu % ${metricLabel}.`, `Anonymous: just a pseudonym and your ${metricLabel} %.`)}
           </div>
         </div>
-        <button onClick={toggle} disabled={busy}
-          className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-[10px] disabled:opacity-50 border"
-          style={optedIn
-            ? { borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
-            : { borderColor: 'var(--text-primary)', color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}>
-          <BusyLabel busy={busy} lang={lang}>{optedIn ? t('Salir', 'Leave') : t('Participar', 'Join')}</BusyLabel>
-        </button>
+        {/* No mostrar "Participar" mientras no sabemos tu estado real del servidor
+            (cargando o con error): a quien ya participa le haría creer que salió. */}
+        {global ? (
+          <button onClick={toggle} disabled={busy}
+            className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-[10px] disabled:opacity-50 border"
+            style={optedIn
+              ? { borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
+              : { borderColor: 'var(--text-primary)', color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}>
+            <BusyLabel busy={busy} lang={lang}>{optedIn ? t('Salir', 'Leave') : t('Participar', 'Join')}</BusyLabel>
+          </button>
+        ) : loading ? (
+          <Shimmer className="w-16 h-7 rounded-[10px] shrink-0" />
+        ) : null}
       </div>
 
       {error ? (

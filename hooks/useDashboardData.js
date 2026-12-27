@@ -50,7 +50,7 @@ import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
 import { computePortfolioWindowTWR, computeReconciledAccountTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
-import { correctLedgerAnchor, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
+import { correctLedgerAnchor, correctLedgerSnapshots, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
 
@@ -1932,8 +1932,11 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // patrimonio completo) y no puede anclar nada de lo que se muestra: lista
     // vacía, y cada consumidor cae a su estado de "sin datos" o a la
     // reconstrucción por ítem, que sí se escopa. Nunca a un número inventado.
-    () => (scopedView ? [] : augmentSnapshots(preferFullPortfolioPerDay(snapshots), portfolioItems, convert)),
-    [scopedView, snapshots, portfolioItems, convert]
+    () => (scopedView ? [] : correctLedgerSnapshots(
+      augmentSnapshots(preferFullPortfolioPerDay(snapshots), portfolioItems, convert),
+      settings?.ledgerAccounts
+    )),
+    [scopedView, snapshots, portfolioItems, convert, settings?.ledgerAccounts]
   )
   const latestSnapshot = augmentedSnapshots.length > 0 ? augmentedSnapshots[augmentedSnapshots.length - 1] : null
 

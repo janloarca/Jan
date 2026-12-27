@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { verifyAuth } from '@/lib/apiAuth'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { rateLimit } from '@/lib/rateLimit'
-import { readIngestDoc, createIngestToken, revokeIngestToken, listIngestTokensWithUsage } from '@/lib/ingestTokens'
+import { readIngestDoc, readUserRules, createIngestToken, revokeIngestToken, listIngestTokensWithUsage } from '@/lib/ingestTokens'
+import { firestoreErrorCode, isFirestoreQuotaError, isTransientFirestoreError, withFirestoreTimeout, isQuotaCooldownActive, tripQuotaCooldown } from '@/lib/firestoreErrors'
 import { sweepInbox, imapConfigured } from '@/lib/emailIngest'
 import { ruleFromCorrection } from '@/lib/expenseCategorize'
 import { FINANCE_CATEGORIES } from '@/lib/financeCategories'
@@ -19,6 +20,11 @@ export const maxDuration = 60
 // every read and write of them has to come through here.
 
 const MAX_RULES = 200
+const INGEST_CACHE_TTL_MS = 2 * 60 * 1000
+const INGEST_FS_TIMEOUT_MS = 8000
+const rulesCache = new Map()
+const listCache = new Map()
+const timed = (p, op) => withFirestoreTimeout(p, INGEST_FS_TIMEOUT_MS, `api/ingest:${op}`)
 
 export async function POST(request) {
   const { limited } = await rateLimit(request, { maxRequests: 30 })
@@ -39,30 +45,61 @@ export async function POST(request) {
 
   const action = body?.action
 
-  try {
+  if (isQuotaCooldownActive()) {
+    if (action === 'rules') {
+      const hit = rulesCache.get(uid)
+      if (hit) return NextResponse.json({ rules: hit.rules, stale: true })
+    }
     if (action === 'list') {
+      const hit = listCache.get(uid)
+      if (hit) return NextResponse.json({ ...hit.payload, stale: true })
+    }
+    return NextResponse.json({ error: 'Firestore quota exceeded', code: 8, retryable: true, quotaExceeded: true }, { status: 503 })
+  }
+
+  try {
+    if (action === 'rules') {
+      const hit = rulesCache.get(uid)
+      if (hit && Date.now() - hit.at < INGEST_CACHE_TTL_MS) {
+        return NextResponse.json({ rules: hit.rules })
+      }
+      const rules = await timed(readUserRules(db, uid), 'rules')
+      rulesCache.set(uid, { at: Date.now(), rules })
+      return NextResponse.json({ rules })
+    }
+
+    if (action === 'list') {
+      const hit = listCache.get(uid)
+      if (hit && Date.now() - hit.at < INGEST_CACHE_TTL_MS) {
+        return NextResponse.json(hit.payload)
+      }
       // Con historial de uso: es lo que contesta "¿el atajo llegó siquiera?",
       // que sin este dato hay que deducir de los síntomas.
-      const { tokens, rules } = await listIngestTokensWithUsage(db, uid)
-      return NextResponse.json({
+      const { tokens, rules } = await timed(listIngestTokensWithUsage(db, uid), 'list')
+      const payload = {
         tokens,
         rules,
         emailIngest: {
           configured: imapConfigured(),
           address: process.env.NEXT_PUBLIC_INGEST_EMAIL || null,
         },
-      })
+      }
+      listCache.set(uid, { at: Date.now(), payload })
+      rulesCache.set(uid, { at: Date.now(), rules })
+      return NextResponse.json(payload)
     }
 
     if (action === 'create') {
       const { entry, error: createError } = await createIngestToken(db, uid, body.label)
       if (createError) return NextResponse.json({ error: createError }, { status: 400 })
+      listCache.delete(uid)
       return NextResponse.json({ token: entry })
     }
 
     if (action === 'revoke') {
       const { ok, error: revokeError } = await revokeIngestToken(db, uid, body.token)
       if (revokeError) return NextResponse.json({ error: revokeError }, { status: 400 })
+      listCache.delete(uid)
       return NextResponse.json({ ok })
     }
 
@@ -82,6 +119,8 @@ export async function POST(request) {
         { tokens, rules: next, uid, updatedAt: new Date().toISOString() },
         { merge: true }
       )
+      rulesCache.set(uid, { at: Date.now(), rules: next })
+      listCache.delete(uid)
       return NextResponse.json({ ok: true, rule, rules: next })
     }
 
@@ -93,6 +132,8 @@ export async function POST(request) {
         { tokens, rules: next, uid, updatedAt: new Date().toISOString() },
         { merge: true }
       )
+      rulesCache.set(uid, { at: Date.now(), rules: next })
+      listCache.delete(uid)
       return NextResponse.json({ ok: true, rules: next })
     }
 
@@ -120,7 +161,24 @@ export async function POST(request) {
     // owner acting on their own request, and neither of us can otherwise see
     // Vercel's function logs from here. A code+message on screen turns the
     // next screenshot into a real diagnosis instead of another guess.
+    const code = firestoreErrorCode(err)
+    const isQuota = isFirestoreQuotaError(err?.message || err) || code === 8
+    if (isQuota) tripQuotaCooldown()
+    const retryable = isQuota || isTransientFirestoreError(err)
+    if (retryable) {
+      if (action === 'rules') {
+        const hit = rulesCache.get(uid)
+        if (hit) return NextResponse.json({ rules: hit.rules, stale: true })
+      }
+      if (action === 'list') {
+        const hit = listCache.get(uid)
+        if (hit) return NextResponse.json({ ...hit.payload, stale: true })
+      }
+    }
     const detail = [err.code, err.message].filter((v) => v !== undefined && v !== null && v !== '').join(': ')
-    return NextResponse.json({ error: 'Internal server error', detail: detail || undefined }, { status: 500 })
+    return NextResponse.json(
+      { error: retryable ? 'Service temporarily unavailable' : 'Internal server error', code: code ?? null, retryable, quotaExceeded: isQuota, detail: detail || undefined },
+      { status: retryable ? 503 : 500 }
+    )
   }
 }
