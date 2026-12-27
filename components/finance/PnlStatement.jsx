@@ -67,7 +67,7 @@ function Row({ row, lang, momTitle, goodWhenDown, cols, showPct }) {
     <li className="grid items-center gap-x-2 py-[3px] text-[11px]" style={{ gridTemplateColumns: cols }}>
       <span className="flex items-center gap-1.5 min-w-0" style={{ color: 'var(--text-secondary)' }}>
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: row.color }} aria-hidden="true" />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 whitespace-normal break-words leading-tight">{label}</span>
       </span>
       <span className="text-right font-mono tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{fmtQ(row.amount, lang)}</span>
       {showPct && <Pct value={row.pctOfIncome} />}

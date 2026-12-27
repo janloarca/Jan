@@ -65,15 +65,15 @@ const CATEGORY_LABELS = {
 
 const CATEGORY_ACCENT = {
   banks: 'var(--text-muted)',
-  funds: '#818cf8',
+  funds: 'var(--accent-purple)',
   stocks: 'var(--accent-blue)',
-  crypto: '#f97316',
-  alternatives: '#a78bfa',
+  crypto: 'var(--accent-orange)',
+  alternatives: 'var(--accent-pink)',
   bonds: 'var(--alert-warn-icon)',
   realestate: 'var(--accent-green)',
   receivables: '#3E6B74',
   debts: 'var(--text-negative)',
-  other: '#64748b',
+  other: 'var(--text-muted)',
 }
 
 const REWARD_ICONS = {
@@ -2169,7 +2169,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
 
           {categories.map(cat => {
             const isCollapsed = collapsed[cat.key]
-            const accent = CATEGORY_ACCENT[cat.key] || '#64748b'
+            const accent = CATEGORY_ACCENT[cat.key] || 'var(--text-muted)'
 
             // Pasivos no es una categoría de inversión: es lo único de la tabla
             // que RESTA del patrimonio en vez de sumar retorno. Un separador
