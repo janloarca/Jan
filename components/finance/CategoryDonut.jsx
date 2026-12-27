@@ -46,7 +46,11 @@ export default function CategoryDonut({
         <h3 className="card-title">{t('En qué se va', 'Where it goes')}</h3>
         <SegmentedTabs
           value={scope}
-          onChange={(v) => { setScope(v); setActive(null) }}
+          onChange={(v) => {
+            setScope(v)
+            setActive(null)
+            import('@/lib/usageAnalytics/bus').then(({ trackUsageAction }) => trackUsageAction('donut_scope')).catch(() => {})
+          }}
           tabs={[
             { key: 'month', label: t('Mes', 'Month') },
             { key: 'year', label: t('Año', 'Year') },

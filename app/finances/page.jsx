@@ -50,6 +50,9 @@ import { planRecategorize, isMachineDescribed } from '@/lib/recategorize'
 import PageTour from '@/components/dashboard/PageTour'
 import { Wallet, Zap, Tags, SlidersHorizontal } from 'lucide-react'
 import { authFetch } from '@/lib/authFetch'
+import useProductUsage from '@/hooks/useProductUsage'
+import UsageSection from '@/components/usage/UsageSection'
+import { trackUsageAction } from '@/lib/usageAnalytics/bus'
 
 // Los botones secundarios de la barra de acciones. Antes eran
 // `text-slate-300 border-slate-600/50`, o sea un borde de tema oscuro sobre un
@@ -128,6 +131,10 @@ export default function FinancesPage() {
   // Las reglas por comercio que el usuario enseñó. El hook las comparte con el
   // importador del tablero, que antes clasificaba con cero reglas aprendidas.
   const { rules: ingestRules, learn: learnCategory, learnMany: handleLearnCategories } = useIngestRules(user)
+
+  // Reloj de uso de Flujo. Un fallo acá no puede tumbar la pantalla: el hook
+  // traga sus propios errores. Los otros cuatro productos todavía no lo montan.
+  useProductUsage({ product: 'flow', uid: user?.uid, enabled: !!user, modal })
 
   const monthTransactions = useMemo(() => {
     return financeTransactions
@@ -258,6 +265,7 @@ export default function FinancesPage() {
     const next = !reminderEnabled
     // Email captured at opt-in time from Firebase Auth — the month-end cron reads it
     // server-side without ever listing auth users.
+    trackUsageAction('toggle_reminder')
     await saveSettings({
       financeReminder: next,
       // Sin `financeReminderLang`: todo correo saliente va en inglés (FASE
@@ -287,6 +295,7 @@ export default function FinancesPage() {
   const handleToggleAnnual = useCallback(async (tx, annual) => {
     if (!tx?.id) return
     await updateFinanceTransaction(tx.id, { _annualCadence: annual === true })
+    trackUsageAction('toggle_annual')
   }, [updateFinanceTransaction])
 
   const handleRecategorize = useCallback(async (tx, category, label) => {
@@ -303,6 +312,7 @@ export default function FinancesPage() {
     // El hook mantiene la copia local al día, así la próxima corrección y el
     // re-leído masivo ya ven lo que se acaba de enseñar.
     await learnCategory(merchant, category, label).catch(() => {})
+    trackUsageAction('recategorize')
   }, [updateFinanceTransaction, learnCategory])
 
   // El triage por comercio: un clic clasifica TODAS las filas de ese comercio
@@ -320,6 +330,7 @@ export default function FinancesPage() {
       } catch { /* una escritura fallida no debe dejar tiradas a las demás */ }
     }
     await learnCategory(group.merchant, category, label || null).catch(() => {})
+    trackUsageAction('recategorize_triage')
   }, [updateFinanceTransaction, learnCategory])
 
   // A transaction's category is frozen on the document at capture time, so
@@ -347,6 +358,7 @@ export default function FinancesPage() {
     }
     setRecatBusy(false)
     setRecatDone(done)
+    trackUsageAction('recategorize_bulk')
   }, [recatPlan, updateFinanceTransaction])
 
   const t = (es, en) => lang === 'es' ? es : en
@@ -363,6 +375,7 @@ export default function FinancesPage() {
       financeReportCsv(monthTransactions, { currency: FINANCE_CURRENCY }),
       `chispu-finances-${year}-${String(month + 1).padStart(2, '0')}.csv`,
     )
+    trackUsageAction('export_csv')
   }
 
   if (authLoading || (user && dataLoading)) {
@@ -430,8 +443,8 @@ export default function FinancesPage() {
     <PageShell
       user={user} lang={lang} setLang={handleSetLang} settings={settings} width="wide"
       demoActive={hasDemoData(items)}
-      onAdd={() => setModal('add')}
-      onImport={() => setModal('import')}
+      onAdd={() => { trackUsageAction('open_add'); setModal('add') }}
+      onImport={() => { trackUsageAction('open_import'); setModal('import') }}
       onExport={handleExportCsv}
       onAuto={() => setModal('auto')}
       onManage={() => setModal('manage')}
@@ -492,25 +505,25 @@ export default function FinancesPage() {
         subtitle={t('Ingresos y gastos', 'Income & expenses')}
         actions={
           <div className="flex items-center flex-wrap gap-2 sm:gap-3">
-            <MonthSelector month={month} year={year} onChange={(m, y) => { setMonth(m); setYear(y) }} lang={lang} />
-            <button onClick={() => setModal('add')}
+            <MonthSelector month={month} year={year} onChange={(m, y) => { trackUsageAction('change_month'); setMonth(m); setYear(y) }} lang={lang} />
+            <button onClick={() => { trackUsageAction('open_add'); setModal('add') }}
               className="px-3 py-1.5 text-xs font-medium rounded-lg transition-opacity hover:opacity-90"
               style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}>
               + {t('Agregar', 'Add')}
             </button>
-            <button onClick={() => setModal('import')}
+            <button onClick={() => { trackUsageAction('open_import'); setModal('import') }}
               className={SECONDARY_BTN} style={SECONDARY_STYLE}>
               {t('Importar', 'Import')}
             </button>
-            <button onClick={() => setModal('manage')}
+            <button onClick={() => { trackUsageAction('open_manage'); setModal('manage') }}
               className={`sm:hidden inline-flex items-center gap-1 ${SECONDARY_BTN}`} style={SECONDARY_STYLE}>
               <SlidersHorizontal size={12} aria-hidden="true" /> {t('Administrar', 'Manage')}
             </button>
-            <button onClick={() => setModal('auto')}
+            <button onClick={() => { trackUsageAction('open_auto'); setModal('auto') }}
               className={`hidden sm:inline-flex items-center gap-1 ${SECONDARY_BTN}`} style={SECONDARY_STYLE}>
               <Zap size={12} style={{ color: 'var(--accent-blue-text)' }} /> {t('Automático', 'Automatic')}
             </button>
-            <button onClick={() => setModal('categories')}
+            <button onClick={() => { trackUsageAction('open_categories'); setModal('categories') }}
               className={`hidden sm:inline-flex items-center gap-1 ${SECONDARY_BTN}`} style={SECONDARY_STYLE}>
               <Tags size={12} aria-hidden="true" /> {t('Categorías', 'Categories')}
             </button>
@@ -533,6 +546,7 @@ export default function FinancesPage() {
             más caro de la pantalla (tocar, esperar el modal, cinco campos,
             guardar, y otra vez para el siguiente gasto). Acá la fila vive
             siempre visible y la categoría se sugiere sola de la descripción. */}
+        <UsageSection id="quick_add">
         <QuickAddRow
           onAdd={addFinanceTransaction}
           categories={[...categoryModel.pickable('EXPENSE'), ...categoryModel.pickable('INCOME')]}
@@ -540,8 +554,9 @@ export default function FinancesPage() {
           month={month}
           year={year}
           lang={lang}
-          onOpenFull={() => setModal('add')}
+          onOpenFull={() => { trackUsageAction('open_add'); setModal('add') }}
         />
+        </UsageSection>
 
         {/* ── 2. LO QUE PIDE UNA ACCIÓN ──
             Solo lo accionable va arriba del estado; el resto de los avisos
@@ -592,6 +607,7 @@ export default function FinancesPage() {
             por la misma razón; el año, los patrones y el plan se quedan porque
             NO hablan del mes. */}
         {monthIsEmpty ? (
+          <UsageSection id="monthly_summary">
           <div className="card p-5 sm:p-6 text-center">
             <p className="font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
               {t(`Nada registrado en ${monthLabel}`, `Nothing logged in ${monthLabel}`)}
@@ -601,17 +617,18 @@ export default function FinancesPage() {
                  'There is no month statement because there are no movements. Log one above, import your statement, or pick another month.')}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <button onClick={() => setModal('import')}
+              <button onClick={() => { trackUsageAction('open_import'); setModal('import') }}
                 className="px-3 py-1.5 text-xs font-medium rounded-lg transition-opacity hover:opacity-90"
                 style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}>
                 {t('Importar estado de cuenta', 'Import statement')}
               </button>
-              <button onClick={() => setModal('add')}
+              <button onClick={() => { trackUsageAction('open_add'); setModal('add') }}
                 className={SECONDARY_BTN} style={SECONDARY_STYLE}>
                 {t('Agregar movimiento', 'Add movement')}
               </button>
             </div>
           </div>
+          </UsageSection>
         ) : (<>
 
         {/* El estado de resultados y la composición, lado a lado. Reemplazan a
@@ -621,12 +638,15 @@ export default function FinancesPage() {
             columna de % del ingreso, que es la que convierte un monto en un
             juicio sin una sola oración. */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
+          <UsageSection id="monthly_summary" className="h-full">
           <PnlStatement
             pnl={pnl}
             lang={lang}
             momTitle={momTitle}
             silentReason={deltaSilentReason}
           />
+          </UsageSection>
+          <UsageSection id="category_chart" className="h-full">
           <CategoryDonut
             monthTotals={monthCategoryTotals}
             yearTotals={yearCategoryTotals}
@@ -636,6 +656,7 @@ export default function FinancesPage() {
             year={year}
             lang={lang}
           />
+          </UsageSection>
         </div>
 
         {/* Los pagos anuales del mes: una línea DERIVADA, el total no se toca.
@@ -669,17 +690,21 @@ export default function FinancesPage() {
 
             Doce columnas REALES con el punto de los pagos anuales; tocar un mes
             salta a él. Solo transacciones, jamás el plan. */}
+        <UsageSection id="yearly_view">
         <YearInViewCard
           transactions={financeTransactions}
           convert={convert}
           recurring={recurring}
           year={year}
           month={month + 1}
-          onSelectMonth={(m, y) => { setMonth(m); setYear(y) }}
+          onSelectMonth={(m, y) => { trackUsageAction('change_month'); setMonth(m); setYear(y) }}
           lang={lang}
         />
+        </UsageSection>
 
+        <UsageSection id="insights">
         <FinanceInsights insights={monthInsights} lang={lang} />
+        </UsageSection>
 
         {/* ── 5. PATRONES ──
             Las cuatro lecturas que cruzan meses. Van plegadas por defecto: son
@@ -687,6 +712,7 @@ export default function FinancesPage() {
             convertían la pantalla en una pila donde el mes quedaba enterrado.
             Cada una se sigue ocultando sola cuando no tiene nada que decir. */}
         <SectionCollapse title={t('Patrones', 'Patterns')} id="finance-patterns">
+          <UsageSection id="installments">
           <InstallmentPlansCard
             transactions={financeTransactions}
             convert={convert}
@@ -694,26 +720,34 @@ export default function FinancesPage() {
             monthExpenses={analysis.expenses}
             lang={lang}
           />
+          </UsageSection>
+          <UsageSection id="subscriptions">
           <RecurringChargesCard
             transactions={financeTransactions}
             convert={convert}
             recurring={recurring}
             lang={lang}
           />
+          </UsageSection>
+          <UsageSection id="credit_cards">
           <DebtAgingCard
             transactions={financeTransactions}
             rules={ingestRules}
             lang={lang}
           />
+          </UsageSection>
+          <UsageSection id="unclassified_triage">
           <UnclassifiedTriage
             transactions={financeTransactions}
             convert={convert}
             onApply={handleTriageApply}
             lang={lang}
           />
+          </UsageSection>
           {/* El ritmo: semana a semana cuánto salió cada día, y qué días de la
               semana pesan más. Va acá porque cruza meses (su ventana es de
               hasta medio año), igual que las otras cuatro de esta sección. */}
+          <UsageSection id="weekday_rhythm">
           <WeekdayRhythmCard
             transactions={financeTransactions}
             convert={convert}
@@ -721,6 +755,7 @@ export default function FinancesPage() {
             recurring={recurring}
             lang={lang}
           />
+          </UsageSection>
         </SectionCollapse>
 
         {/* ── 6. EL LIBRO DEL MES ──
@@ -740,14 +775,16 @@ export default function FinancesPage() {
             reminderEmail={settings?.financeReminderEmail || user?.email || ''}
             lang={lang}
           />
+          <UsageSection id="transaction_list">
           <FinanceTransactionList
             transactions={monthTransactions}
-            onDelete={deleteFinanceTransaction}
+            onDelete={async (id) => { trackUsageAction('delete_tx'); return deleteFinanceTransaction(id) }}
             onRecategorize={handleRecategorize}
             onToggleAnnual={handleToggleAnnual}
             model={categoryModel}
             lang={lang}
           />
+          </UsageSection>
         </SectionCollapse>
         </>}
 
@@ -764,16 +801,16 @@ export default function FinancesPage() {
                  'Import your bank statement or add transactions manually.')}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <button onClick={() => setModal('import')}
+              <button onClick={() => { trackUsageAction('open_import'); setModal('import') }}
                 className="px-4 py-2 rounded-lg hover:opacity-90 transition-colors text-sm font-medium" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)' }}>
                 {t('Importar Estado de Cuenta', 'Import Bank Statement')}
               </button>
-              <button onClick={() => setModal('add')}
+              <button onClick={() => { trackUsageAction('open_add'); setModal('add') }}
                 className="px-4 py-2 rounded-lg border hover:bg-theme-elevated transition-colors text-sm"
                 style={SECONDARY_STYLE}>
                 {t('Agregar Manual', 'Add Manually')}
               </button>
-              <button onClick={() => setModal('auto')}
+              <button onClick={() => { trackUsageAction('open_auto'); setModal('auto') }}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-lg border hover:bg-theme-elevated transition-colors text-sm"
                 style={SECONDARY_STYLE}>
                 <Zap size={14} style={{ color: 'var(--accent-blue-text)' }} /> {t('Configurar Automático', 'Set Up Automatic')}
@@ -788,6 +825,7 @@ export default function FinancesPage() {
             que alguien nuevo puede hacer acá. Plegado porque mira hacia
             ADELANTE, y todo lo de arriba mira lo que ya pasó. */}
         <SectionCollapse title={t('Plan y perfil', 'Plan & profile')} id="finance-plan">
+          <UsageSection id="income_plan">
           <IncomePlanCalendar
             plan={incomePlan}
             onSave={saveIncomePlan}
@@ -795,8 +833,11 @@ export default function FinancesPage() {
             convert={convert}
             lang={lang}
           />
+          </UsageSection>
+          <UsageSection id="financial_profile">
           <FinancialProfileCard profile={profile} onSaveProfile={saveProfile} analysis={analysis} lang={lang}
             goals={goals} onSaveGoals={saveGoals} convert={convert} baseCurrency={settings?.baseCurrency || 'USD'} />
+          </UsageSection>
         </SectionCollapse>
 
       <ModalMount closing={modalClosing}>
@@ -851,7 +892,7 @@ export default function FinancesPage() {
       {modalShown === 'categories' && (
         <CategoryManagerModal
           config={categoryModel.config}
-          onSave={handleSaveCategoryConfig}
+          onSave={async (config) => { await handleSaveCategoryConfig(config); trackUsageAction('save_categories') }}
           transactions={financeTransactions}
           lang={lang}
           onClose={() => setModal(null)}

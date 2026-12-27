@@ -7,6 +7,7 @@ import { parseAmount } from '@/lib/numberParse'
 import { todayLocalISO } from '@/lib/localDate'
 import { categorizeExpense } from '@/lib/expenseCategorize'
 import BusyLabel from '@/components/ui/BusyLabel'
+import { trackUsageAction } from '@/lib/usageAnalytics/bus'
 
 // Anotar un gasto a mano, sin abrir nada.
 //
@@ -142,6 +143,7 @@ export default function QuickAddRow({
       setError(t('No se pudo guardar', 'Could not save'))
       return
     }
+    trackUsageAction('log_quick')
     reset()
   }, [amount, date, type, category, desc, picked, onAdd, reset, t])
 
