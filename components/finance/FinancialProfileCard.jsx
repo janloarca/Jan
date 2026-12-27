@@ -243,7 +243,7 @@ export default function FinancialProfileCard({
           </div>
 
           <button onClick={handleSave} disabled={saving}
-            className="w-full py-2.5 rounded-lg hover:bg-blue-500 disabled:opacity-50 transition-colors text-sm font-medium" style={{ color: '#ffffff', backgroundColor: 'var(--accent-blue)' }}>
+            className="w-full py-2.5 rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity text-sm font-medium" style={{ color: 'var(--text-on-primary, #FAF8F5)', backgroundColor: 'var(--accent-blue)' }}>
             {<BusyLabel busy={saving} lang={lang}>{t('Guardar perfil', 'Save profile')}</BusyLabel>}
           </button>
         </div>

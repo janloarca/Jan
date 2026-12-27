@@ -56,7 +56,7 @@ const MODES = [
     lede: 'Wealth management for a portfolio that was never only stocks.',
     points: [
       'Net worth across every asset type, held in any of 60 currencies.',
-      'Time-weighted and money-weighted return, side by side, so a deposit never reads as a gain.',
+      'Time-weighted return (TWR) unified across every screen and period, so a deposit never reads as a gain.',
       'Dividends you already collected over 12 months, and 12 months projected forward.',
       'Allocation by type, sector, geography, currency, institution and maturity.',
       'Risk past the basics: Sharpe, Sortino, beta and maximum drawdown.',
@@ -67,7 +67,7 @@ const MODES = [
   {
     num: '02',
     name: 'Cash flow',
-    accent: '#00764F',
+    accent: '#2D6A4F',
     title: 'Earn more, spend less, on purpose.',
     lede: 'The part that decides how much there is to invest in the first place.',
     points: [
@@ -82,7 +82,7 @@ const MODES = [
   {
     num: '03',
     name: 'The sheet',
-    accent: '#B274DC',
+    accent: '#5C646B',
     title: 'Every month, every account, one grid.',
     lede: 'The long view, and the paperwork that comes with it.',
     points: [
@@ -97,7 +97,7 @@ const MODES = [
   {
     num: '04',
     name: 'Friends',
-    accent: '#E07227',
+    accent: '#B08D57',
     title: 'Compare returns. Never amounts.',
     lede: 'A leaderboard where nobody finds out what you are worth.',
     points: [
@@ -168,7 +168,7 @@ function Frame({ children, accent }) {
 // esencialmente la cartera real del dueño: la página pública estaba enseñando
 // su patrimonio.
 function WealthMock({ accent }) {
-  const segs = [['Stocks', 46, accent], ['Bonds', 24, '#08A8AF'], ['Real estate', 18, '#00764F'], ['Cash', 12, '#94A3B8']]
+  const segs = [['Stocks', 46, accent], ['Bonds', 24, '#B08D57'], ['Real estate', 18, '#2D6A4F'], ['Cash', 12, '#8C8881']]
   return (
     <Frame accent={accent}>
       <div className="flex items-start justify-between mb-3">
@@ -302,7 +302,7 @@ function FriendsMock({ accent }) {
         ))}
       </div>
       <div className="mt-3 rounded-lg px-3 py-2 text-[11px]"
-        style={{ backgroundColor: 'rgba(224,114,39,0.08)', color: C.body }}>
+        style={{ backgroundColor: 'rgba(176,141,87,0.10)', color: C.body }}>
         Percentages travel. Amounts never leave your account.
       </div>
     </Frame>
@@ -342,9 +342,9 @@ function HeroCard() {
       </svg>
       <div className="flex h-1.5 rounded-full overflow-hidden mb-2">
         <div style={{ width: '54%', backgroundColor: C.blue }} />
-        <div style={{ width: '27%', backgroundColor: '#08A8AF' }} />
-        <div style={{ width: '12%', backgroundColor: '#B274DC' }} />
-        <div style={{ width: '7%', backgroundColor: '#CBD5E1' }} />
+        <div style={{ width: '27%', backgroundColor: '#B08D57' }} />
+        <div style={{ width: '12%', backgroundColor: '#2D6A4F' }} />
+        <div style={{ width: '7%', backgroundColor: '#C5C0B6' }} />
       </div>
       <div className="flex justify-between text-[10px]" style={{ color: C.muted }}>
         <span>Stocks</span><span>Bonds</span><span>Crypto</span><span>Cash</span>
@@ -458,7 +458,7 @@ export default function Home() {
 
             <div className="flex flex-wrap gap-x-10 gap-y-4">
               {[
-                ['15', 'LatAm currencies'],
+                ['60+', 'Global currencies'],
                 ['12+', 'Asset types'],
                 ['Yours', 'And only yours'],
               ].map(([num, label]) => (
