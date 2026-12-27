@@ -118,6 +118,15 @@ export async function GET(request) {
       headers: { 'User-Agent': 'Mozilla/5.0' },
     })
 
+    if (res.status === 404) {
+      // Símbolo inexistente en Yahoo (p. ej. activo manual o ticker propio):
+      // no es una caída del proveedor, sino ausencia de serie de mercado.
+      return NextResponse.json(
+        { symbol, currency: 'USD', prices: [], notFound: true },
+        { headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=3600' } }
+      )
+    }
+
     if (!res.ok) {
       console.error(`[api/chart] Yahoo returned ${res.status} for ${symbol}`)
       return staleOr(`chart:${symbol}:${range}:${interval}`,

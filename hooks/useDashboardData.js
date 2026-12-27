@@ -43,7 +43,7 @@ import { isBankLikeItem, balanceQuantityPatch } from '@/lib/contributions'
 import { isDailyAccrual } from '@/lib/dailyAccrual'
 import { attributeYtd, deriveBrokerStart, pickAnchorBreakdown } from '@/lib/ytdAttribution'
 import { snapshotAssetsUSD, assetOnlyFlows, dropManualBrokerFlows, ibkrItemIds } from '@/lib/assetReturns'
-import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedBy } from '@/lib/friendsPublish'
+import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedBy, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
 import { isScopedView, transactionsForItems } from '@/lib/portfolioScope'
 import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow } from '@/lib/ledgerFlows'
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
@@ -2563,6 +2563,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       convertSnapshot,
       feeAddbackTotal: feeAddback,
       costBaseOverride: ytdCostBase,
+      ledgerAccounts: settings?.ledgerAccounts || null,
     })
     let effPct
     if (twrYtd != null && isFinite(twrYtd.pct)) {
@@ -3437,6 +3438,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       convert,
       baseCurrency,
       convertSnapshot,
+      ledgerAccounts: settings?.ledgerAccounts || null,
     })
     if (twrMtd != null && isFinite(twrMtd.pct)) return twrMtd.pct
     const { pct } = computeModifiedDietz({
@@ -3448,7 +3450,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // Crudo: la banda la aplica `boundedPct` al publicar (ver returnYTDRaw).
     // Quien lo MUESTRA lo clampea abajo.
     return pct
-  }, [totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot])
+  }, [totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, settings?.ledgerAccounts])
 
   // Lo que se MUESTRA: el mismo MTD acotado a la banda representable.
   const returnMTD = useMemo(
@@ -3514,7 +3516,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     if (!publishFriends) return
     if (!user || settings?.friendsEnabled === false) return
     if (friendsPublishRunningRef.current) return
-    if (!shouldPublishToday({ lastDay: settings?._lastFriendsPublish, lastAt: settings?._lastFriendsPublishAt })) return
+    if (!shouldPublishToday({ lastDay: settings?._lastFriendsPublish, lastAt: settings?._lastFriendsPublishAt, lastVersion: settings?._lastFriendsPublishVersion, minVersion: PUBLISH_SCHEMA_VERSION })) return
     // Techo de intentos por día: las deps de este efecto se re-evalúan con cada
     // tick de precios (~5 min), así que sin esto un endpoint caído se
     // martillaría toda la sesión.
@@ -3549,7 +3551,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         // sin leer el status, un fallo del servidor estampaba el día y la fila
         // quedaba sin publicar hasta mañana.
         if (!res.ok) return
-        await saveSettings({ _lastFriendsPublish: dayKey, _lastFriendsPublishAt: new Date().toISOString() })
+        await saveSettings({ _lastFriendsPublish: dayKey, _lastFriendsPublishAt: new Date().toISOString(), _lastFriendsPublishVersion: PUBLISH_SCHEMA_VERSION })
       } catch {
         // Silencio a propósito: ver arriba.
       } finally {
