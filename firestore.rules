@@ -106,5 +106,14 @@ service cloud.firestore {
     }
     // auditLog e inviteTokens: nadie los lee ni escribe desde el navegador
     // (caen en la regla por defecto). El cliente ve SU actividad por servidor.
+
+    // Totales semanales de uso: solo el servidor (Admin SDK) escribe y lee.
+    // El navegador no puede ver ni alterar las mediciones de nadie.
+    match /usageWeeks/{weekId} {
+      allow read, write: if false;
+      match /users/{uid} {
+        allow read, write: if false;
+      }
+    }
   }
 }

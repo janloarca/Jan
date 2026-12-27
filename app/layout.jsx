@@ -1,6 +1,7 @@
 import './globals.css'
 import RootErrorBoundary from '@/components/RootErrorBoundary'
 import UpdateAvailablePill from '@/components/ui/UpdateAvailablePill'
+import UsageAnalytics from '@/components/UsageAnalytics'
 import { ADSENSE_CLIENT } from '@/lib/adsense'
 
 export const metadata = {
@@ -184,7 +185,10 @@ export default function RootLayout({ children }) {
         )}
       </head>
       <body className="font-sans">
-        <RootErrorBoundary>{children}</RootErrorBoundary>
+        <RootErrorBoundary>
+          <UsageAnalytics />
+          {children}
+        </RootErrorBoundary>
         {/* FASE HM: red de seguridad VISIBLE para cuando la recarga automática
             de arriba no prospera (iOS Safari sirviendo el documento cacheado). */}
         <UpdateAvailablePill buildId={buildId} />

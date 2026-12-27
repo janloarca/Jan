@@ -21,6 +21,7 @@ import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTic
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { chartFlowsForHeaderYtd } from '@/lib/ledgerAnchorYtd'
 import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
+import { chartFeatureForPeriod } from '@/lib/usageCatalog'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
 import { useEdgeFade } from '@/hooks/useEdgeFade'
@@ -2364,7 +2365,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   const hd = hoverIdx != null ? chartData[hoverIdx] : null
 
   return (
-    <div ref={containerRef} className="card p-4 sm:p-5">
+    <div ref={containerRef} className="card p-4 sm:p-5" data-usage={chartFeatureForPeriod(period)}>
       {/* Tab bar: Value | Performance TWR | Performance MWR (FASE FP).
           Value is untouched. TWR is the frozen anchored series and the
           default return view (the strategy's return, IBKR's headline

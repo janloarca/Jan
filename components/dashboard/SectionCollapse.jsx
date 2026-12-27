@@ -2,7 +2,7 @@
 
 import usePersistedState from '@/hooks/usePersistedState'
 
-export default function SectionCollapse({ title, id, children, defaultOpen = false }) {
+export default function SectionCollapse({ title, id, children, defaultOpen = false, usage = null }) {
   // La llave vieja (`section-<id>`, '1'/'0') se lee como punto de partida, así
   // quien ya plegó una sección no pierde su elección al pasar al gancho
   // compartido (que guarda JSON bajo `section-<id>:v2`).
@@ -26,7 +26,7 @@ export default function SectionCollapse({ title, id, children, defaultOpen = fal
           ▾
         </span>
       </button>
-      {open && <div id={id ? `section-${id}` : undefined} className="space-y-4 sm:space-y-6">{children}</div>}
+      {open && <div id={id ? `section-${id}` : undefined} data-usage={usage || undefined} className="space-y-4 sm:space-y-6">{children}</div>}
     </>
   )
 }

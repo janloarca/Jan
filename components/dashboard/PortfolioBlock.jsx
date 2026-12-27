@@ -12,8 +12,13 @@ export default function PortfolioBlock({ lang, sections }) {
   const [active, setActive] = usePersistedState('card-portfolio-block', visible[0]?.key)
   const current = visible.find((s) => s.key === active) || visible[0]
   if (!current) return null
+  const usageByKey = {
+    allocation: 'networth.allocation',
+    analysis: 'networth.analysis',
+    invested: 'networth.invested',
+  }
   return (
-    <div className="card p-4 sm:p-6">
+    <div className="card p-4 sm:p-6" data-usage={usageByKey[current.key] || undefined}>
       <SegmentedTabs
         tabs={visible.map((s) => ({ key: s.key, label: s.label }))}
         value={current.key}

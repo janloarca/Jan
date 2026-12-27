@@ -100,6 +100,8 @@ export default function SettingsModal({ onClose, settings, onSaveSettings, onDel
   const [tab, setTab] = useState('general')
   const [saveStatus, setSaveStatus] = useState(null)
   const [friendsEnabled, setFriendsEnabled] = useState(settings?.friendsEnabled !== false)
+  const [usageOptOut, setUsageOptOut] = useState(settings?.usageOptOut === true)
+  useEffect(() => { setUsageOptOut(settings?.usageOptOut === true) }, [settings?.usageOptOut])
   // Per-category notification prefs. Absent = on, mirrors friendsEnabled's default.
   const NOTIF_CATEGORIES = [
     { key: 'notifMaturity', es: 'Vencimientos', en: 'Maturities' },
@@ -762,6 +764,25 @@ export default function SettingsModal({ onClose, settings, onSaveSettings, onDel
                   icon={GraduationCap}
                   title={t('Simplificar el panel', 'Simplify the dashboard')}
                   description={t('Oculta métricas avanzadas (Riesgo, Atribución) y colapsa el análisis. Todo sigue accesible.', 'Hides advanced metrics (Risk, Attribution) and collapses analysis. Everything stays accessible.')}
+                />
+
+                <ToggleCard
+                  active={!usageOptOut}
+                  onClick={async () => {
+                    const next = !usageOptOut
+                    setUsageOptOut(next)
+                    try {
+                      const { writeOptOut } = await import('@/lib/usageTime')
+                      writeOptOut(next)
+                      await onSaveSettings({ usageOptOut: next })
+                    } catch (e) {
+                      setUsageOptOut(!next)
+                      flash('err', e.message || t('Error al guardar', 'Error saving'))
+                    }
+                  }}
+                  icon={ToggleLeft}
+                  title={t('Medir qué secciones uso', 'Measure which sections I use')}
+                  description={t('Tiempo activo y aperturas, sin montos ni datos personales. Sirve para mejorar Chispu. Puedes apagarlo cuando quieras.', 'Active time and opens, without amounts or personal data. Used to improve Chispu. You can turn it off anytime.')}
                 />
 
                 {/* Friends tab toggle — social leaderboard, off = hidden + profile purged */}

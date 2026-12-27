@@ -167,7 +167,7 @@ export default function AssetAllocation({ items, lang, transactions, convert, ba
   const tone = (n) => (n == null ? 'var(--text-muted)' : n >= 0 ? 'var(--accent-green)' : 'var(--text-negative)')
 
   return (
-    <div className={embedded ? '' : 'card p-4 sm:p-5'}>
+    <div className={embedded ? '' : 'card p-4 sm:p-5'} data-usage={`networth.allocation.${view}`}>
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
         <h3 className={`card-title${embedded ? ' card-title-quiet' : ''}`}>
