@@ -49,10 +49,13 @@ function Delta({ pct, comparable, title, goodWhenDown = true }) {
   if (!comparable || pct == null || !isFinite(pct)) return <span aria-hidden="true" />
   const up = pct >= 0
   const good = goodWhenDown ? !up : up
-  const color = Math.abs(pct) < 5 ? 'var(--text-muted)'
+  const flat = Math.abs(pct) < 5
+  const color = flat ? 'var(--text-muted)'
     : good ? 'var(--accent-green)' : 'var(--alert-warn-icon)'
+  const bg = flat ? 'transparent'
+    : good ? 'var(--alert-success-bg)' : 'var(--alert-warn-bg)'
   return (
-    <span className="text-right font-mono tabular-nums" style={{ color }} title={title}>
+    <span className="justify-self-end text-right font-mono tabular-nums px-1.5 py-0.5 rounded-full" style={{ color, backgroundColor: bg }} title={title}>
       {up ? '↑' : '↓'}{Math.abs(pct).toFixed(0)}%
     </span>
   )

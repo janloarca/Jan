@@ -1,13 +1,12 @@
 import { ImageResponse } from 'next/og'
-import { BOLT_PATH, BOLT_VIEWBOX } from '@/lib/brandBolt'
+import { MARK_VIEWBOX, MARK_SHAPES, MARK_COLORS } from '@/lib/brandMark'
 
 export const runtime = 'edge'
 export const size = { width: 180, height: 180 }
 export const contentType = 'image/png'
 
-// Same bolt geometry as the in-app Logo (components/ui/Logo.jsx) — see
-// app/icon.jsx for why solid blue + white bolt replaced the old emoji.
 export default function AppleIcon() {
+  const c = MARK_COLORS.light
   return new ImageResponse(
     (
       <div
@@ -17,12 +16,15 @@ export default function AppleIcon() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#2563EB',
-          borderRadius: '36px',
+          background: c.canvas,
         }}
       >
-        <svg width="104" height="104" viewBox={BOLT_VIEWBOX}>
-          <path d={BOLT_PATH} fill="#ffffff" stroke="#ffffff" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+        <svg width="120" height="120" viewBox={MARK_VIEWBOX}>
+          <rect {...MARK_SHAPES.topBlock} fill={c.top} />
+          <rect {...MARK_SHAPES.brassPillar} fill={c.brass} />
+          <rect {...MARK_SHAPES.midBlock} fill={c.mid} />
+          <rect {...MARK_SHAPES.baseBlock} fill={c.base} />
+          <circle {...MARK_SHAPES.baseDot} fill={c.dot} />
         </svg>
       </div>
     ),

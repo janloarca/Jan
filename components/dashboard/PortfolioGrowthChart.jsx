@@ -2366,7 +2366,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           {shownMode === 'value' && contributionLine && (
             <button onClick={() => setShowContributions(!showContributions)}
               className="px-2 py-1 text-xs font-medium rounded-md transition-all"
-              style={showContributions ? { backgroundColor: 'var(--accent-blue)', color: '#fff' } : { color: 'var(--text-muted)' }}
+              style={showContributions ? { backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)' } : { color: 'var(--text-secondary)' }}
               title={t('Compara con cuánto dinero has puesto en total (línea punteada), aparte de cuánto vale hoy', 'Compares against how much money you\'ve put in total (dotted line), separate from what it\'s worth today')}>
               {t('Invertido', 'Invested')}
             </button>
@@ -2382,16 +2382,16 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           <button onClick={() => { setSelectedInst('ALL'); setHoverIdx(null) }}
             className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border"
             style={selectedInst === 'ALL'
-              ? { backgroundColor: 'var(--accent-blue)', color: '#fff', borderColor: 'var(--accent-blue)' }
-              : { backgroundColor: 'var(--bg-card-hover)', color: 'var(--text-secondary)', borderColor: 'var(--card-border)' }}>
+              ? { backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)', borderColor: 'var(--text-primary)' }
+              : { backgroundColor: 'var(--bg-canvas)', color: 'var(--text-secondary)', borderColor: 'var(--border-hairline)' }}>
             {t('Todas', 'All')}
           </button>
           {institutions.map((inst) => (
             <button key={inst.key} onClick={() => { setSelectedInst(inst.key); setHoverIdx(null) }}
               className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border"
               style={selectedInst === inst.key
-                ? { backgroundColor: 'var(--accent-blue)', color: '#fff', borderColor: 'var(--accent-blue)' }
-                : { backgroundColor: 'var(--bg-card-hover)', color: 'var(--text-secondary)', borderColor: 'var(--card-border)' }}>
+                ? { backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)', borderColor: 'var(--text-primary)' }
+                : { backgroundColor: 'var(--bg-canvas)', color: 'var(--text-secondary)', borderColor: 'var(--border-hairline)' }}>
               {inst.name}
               <span className="ml-1.5 opacity-70">{formatCompact(inst.value, baseCurrency)}</span>
             </button>
@@ -2600,7 +2600,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           <span aria-hidden="true">↓</span>
           <span>
             {t('Mayor caída del período', 'Largest drop in the period')}{' '}
-            <span className="font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+            <span className="font-mono font-medium tabular-nums" style={{ color: 'var(--accent-red)' }}>
               -{drawdown.pct.toFixed(1)}%
             </span>
             <span className="ml-1">
@@ -2745,10 +2745,10 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
               const collidesWithBaseline = isPerf && Math.abs(tk.y - geo.baselineY) < 12
               return (
                 <g key={i}>
-                  <line x1={pad.left} y1={tk.y} x2={width - pad.right} y2={tk.y} stroke="var(--card-border)" strokeDasharray="4 4" strokeOpacity="0.8" />
+                  <line x1={pad.left} y1={tk.y} x2={width - pad.right} y2={tk.y} stroke="var(--border-hairline)" strokeDasharray="4 4" strokeOpacity="0.9" />
                   {!collidesWithBaseline && (
                     <text x={pad.left - 8} y={tk.y + 4} textAnchor="end" fill="var(--text-muted)" fontSize="10"
-                      style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      style={{ fontVariantNumeric: 'tabular-nums lining-nums', fontFamily: "'IBM Plex Mono', monospace" }}>
                       {isPerf
                         ? `${tk.val > 0 ? '+' : ''}${tk.val.toFixed(pctDecimals(tk.step))}`
                         : formatAxisTick(tk.val, tk.step, baseCurrency, { symbol: false, exactSteps: tk.nice })}
@@ -2762,8 +2762,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
               <>
                 <defs>
                   <linearGradient id="grad-value" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--accent-blue)" stopOpacity="0.25" />
-                    <stop offset="100%" stopColor="var(--accent-blue)" stopOpacity="0.02" />
+                    <stop offset="0%" stopColor="var(--accent-brand)" stopOpacity="0.14" />
+                    <stop offset="100%" stopColor="var(--accent-brand)" stopOpacity="0" />
                   </linearGradient>
                   {splitIdx > 0 && (
                     <>
@@ -2823,7 +2823,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                             dasharray es 1 y el offset va de 1 a 0 sirva la serie
                             que sirva. La `key` es lo que lo re-dispara. */}
                         <path key={`l-${shapeKey}`} className="chart-line-draw" pathLength="1"
-                          d={polyline(geo.points)} fill="none" stroke="var(--accent-blue)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          d={polyline(geo.points)} fill="none" stroke="var(--text-primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </>
                     )
                   }
@@ -2846,7 +2846,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                       <path key={`e-${shapeKey}`} className="chart-area-fade" d={polyline(geo.points.slice(0, splitIdx + 1))} fill="none" stroke="var(--text-muted)" strokeWidth="1.5"
                         strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 4" strokeOpacity="0.7" />
                       <path key={`r-${shapeKey}`} className="chart-line-draw" pathLength="1"
-                        d={polyline(geo.points.slice(splitIdx))} fill="none" stroke="var(--accent-blue)" strokeWidth="2"
+                        d={polyline(geo.points.slice(splitIdx))} fill="none" stroke="var(--text-primary)" strokeWidth="2"
                         strokeLinecap="round" strokeLinejoin="round" />
                     </>
                   )
@@ -2885,7 +2885,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                       </polygon>
                       {m.count > 1 && (
                         <text x={pt.x + 6} y={markerY + 15} fill={color} fontSize="12" opacity="0.9"
-                          style={{ fontVariantNumeric: 'tabular-nums' }}>×{m.count}</text>
+                          style={{ fontVariantNumeric: 'tabular-nums lining-nums', fontFamily: "'IBM Plex Mono', monospace" }}>×{m.count}</text>
                       )}
                     </g>
                   )
@@ -2919,7 +2919,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                     línea, así que la marca de 0 se suprime por colisión y esta
                     etiqueta es la única que lo nombra. */}
                 <text x={pad.left - 8} y={geo.baselineY + 4} textAnchor="end" fill="var(--text-muted)" fontSize="10" fontWeight="600"
-                  style={{ fontVariantNumeric: 'tabular-nums' }}>0</text>
+                  style={{ fontVariantNumeric: 'tabular-nums lining-nums', fontFamily: "'IBM Plex Mono', monospace" }}>0</text>
 
                 <path
                   d={`${polyline(geo.points)} L ${geo.points[geo.points.length - 1].x} ${geo.baselineY} L ${geo.points[0].x} ${geo.baselineY} Z`}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import { Globe } from 'lucide-react'
 import BusyLabel from '@/components/ui/BusyLabel'
 import InlineNotice from '@/components/ui/InlineNotice'
 import { Shimmer } from '@/components/dashboard/Skeleton'
@@ -45,16 +46,16 @@ export default function GlobalBoard({ global, loading, error, lang, t, metric = 
     <div className="card">
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b" style={{ borderColor: 'var(--card-border)' }}>
         <div className="min-w-0">
-          <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>🌎 {t('Ranking global', 'Global ranking')}</div>
+          <div className="text-sm font-semibold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}><Globe size={15} strokeWidth={1.5} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />{t('Ranking global', 'Global ranking')}</div>
           <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
             {t(`Anónimo: solo un seudónimo y tu % ${metricLabel}.`, `Anonymous: just a pseudonym and your ${metricLabel} %.`)}
           </div>
         </div>
         <button onClick={toggle} disabled={busy}
-          className="shrink-0 px-2.5 py-1 text-xs font-medium rounded-md disabled:opacity-50 border"
+          className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-[10px] disabled:opacity-50 border"
           style={optedIn
-            ? { borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }
-            : { borderColor: 'var(--accent-blue)', color: '#fff', backgroundColor: 'var(--accent-blue)' }}>
+            ? { borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
+            : { borderColor: 'var(--text-primary)', color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}>
           <BusyLabel busy={busy} lang={lang}>{optedIn ? t('Salir', 'Leave') : t('Participar', 'Join')}</BusyLabel>
         </button>
       </div>
@@ -97,8 +98,8 @@ export default function GlobalBoard({ global, loading, error, lang, t, metric = 
                 style={r.isYou
                   ? { backgroundColor: 'color-mix(in srgb, var(--accent-blue) 8%, transparent)' }
                   : isPodium ? { backgroundColor: 'color-mix(in srgb, var(--text-primary) 3%, transparent)' } : undefined}>
-                <span className="w-6 text-center text-base shrink-0">
-                  {isPodium ? MEDALS[r.rank - 1] : <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{r.rank}</span>}
+                <span className="w-6 text-center text-xs font-mono font-medium shrink-0" style={{ color: isPodium ? 'var(--accent-brand-text)' : 'var(--text-secondary)' }}>
+                  {r.rank}
                 </span>
                 <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
                   style={{ backgroundColor: `color-mix(in srgb, ${color} 20%, transparent)`, color }}>

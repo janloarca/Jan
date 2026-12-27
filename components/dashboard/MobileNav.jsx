@@ -23,34 +23,38 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
 
   return (
     <>
-      <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden bg-theme-base\/95 border-t border-glass-border" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 4px)', backdropFilter: 'var(--glass-blur)', WebkitBackdropFilter: 'var(--glass-blur)' }}>
+      <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden border-t" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)', paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 4px)' }}>
         <nav aria-label={t('Navegación principal', 'Main navigation')} className="flex items-center justify-around h-14 px-1">
-          <Link href="/dashboard" aria-current={pathname === '/dashboard' ? 'page' : undefined} aria-label={t('Patrimonio', 'Net Worth')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/dashboard' ? 'var(--accent-blue-text)' : 'var(--text-muted)' }}>
-            <Home size={20} />
-            <span className="text-micro">{t('Patrimonio', 'Net Worth')}</span>
+          <Link href="/dashboard" aria-current={pathname === '/dashboard' ? 'page' : undefined} aria-label={t('Patrimonio', 'Net Worth')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/dashboard' ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+            <Home size={20} strokeWidth={1.5} />
+            <span className="text-micro font-medium">{t('Patrimonio', 'Net Worth')}</span>
+            {pathname === '/dashboard' && <span aria-hidden="true" className="w-5 h-[2px] rounded-full mt-0.5" style={{ backgroundColor: 'var(--accent-brand)' }} />}
           </Link>
-          <Link href="/finances" aria-current={pathname === '/finances' ? 'page' : undefined} aria-label={t('Flujo', 'Flow')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/finances' ? 'var(--accent-blue-text)' : 'var(--text-muted)' }}>
-            <Calculator size={20} />
-            <span className="text-micro">{t('Flujo', 'Flow')}</span>
+          <Link href="/finances" aria-current={pathname === '/finances' ? 'page' : undefined} aria-label={t('Flujo', 'Flow')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/finances' ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+            <Calculator size={20} strokeWidth={1.5} />
+            <span className="text-micro font-medium">{t('Flujo', 'Flow')}</span>
+            {pathname === '/finances' && <span aria-hidden="true" className="w-5 h-[2px] rounded-full mt-0.5" style={{ backgroundColor: 'var(--accent-brand)' }} />}
           </Link>
-          <Link href="/spreadsheet" aria-current={pathname === '/spreadsheet' ? 'page' : undefined} aria-label={t('Hoja de Cálculo', 'Spreadsheet')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/spreadsheet' ? 'var(--accent-blue-text)' : 'var(--text-muted)' }}>
-            <Table size={20} />
-            <span className="text-micro">{t('Hoja', 'Sheet')}</span>
+          <Link href="/spreadsheet" aria-current={pathname === '/spreadsheet' ? 'page' : undefined} aria-label={t('Hoja de Cálculo', 'Spreadsheet')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/spreadsheet' ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+            <Table size={20} strokeWidth={1.5} />
+            <span className="text-micro font-medium">{t('Hoja', 'Sheet')}</span>
+            {pathname === '/spreadsheet' && <span aria-hidden="true" className="w-5 h-[2px] rounded-full mt-0.5" style={{ backgroundColor: 'var(--accent-brand)' }} />}
           </Link>
           {friendsEnabled !== false && (
-            <Link href="/friends" aria-current={pathname === '/friends' ? 'page' : undefined} aria-label={t('Amigos', 'Friends')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/friends' ? 'var(--accent-blue-text)' : 'var(--text-muted)' }}>
-              <Users size={20} />
-              <span className="text-micro">{t('Amigos', 'Friends')}</span>
+            <Link href="/friends" aria-current={pathname === '/friends' ? 'page' : undefined} aria-label={t('Amigos', 'Friends')} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: pathname === '/friends' ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+            <Users size={20} strokeWidth={1.5} />
+            <span className="text-micro font-medium">{t('Amigos', 'Friends')}</span>
+            {pathname === '/friends' && <span aria-hidden="true" className="w-5 h-[2px] rounded-full mt-0.5" style={{ backgroundColor: 'var(--accent-brand)' }} />}
             </Link>
           )}
           <button onClick={handleAdd} aria-label={t('Agregar', 'Add')} aria-expanded={addSheet ? addOpen : undefined} aria-haspopup={addSheet ? 'menu' : undefined} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors px-0.5 py-2.5 min-h-[44px] justify-center">
-            <div className="w-10 h-10 -mt-5 rounded-full flex items-center justify-center text-white shadow-lg" style={{ backgroundColor: 'var(--accent-blue)', boxShadow: '0 8px 20px -3px rgba(37,99,235,0.4)' }}>
-              <Plus size={22} />
+            <div className="w-10 h-10 -mt-5 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)', boxShadow: 'var(--shadow-elevated)' }}>
+              <Plus size={20} strokeWidth={1.75} />
             </div>
             <span className="text-micro">{t('Agregar', 'Add')}</span>
           </button>
           <button onClick={() => { setAddOpen(false); setMoreOpen(!moreOpen) }} aria-label={t('Más opciones', 'More options')} aria-expanded={moreOpen} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 text-slate-400 hover:text-white transition-colors px-0.5 py-2.5 min-h-[44px] justify-center">
-            <Menu size={20} />
+            <Menu size={20} strokeWidth={1.5} />
             <span className="text-micro">{t('Más', 'More')}</span>
           </button>
         </nav>
@@ -63,7 +67,7 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
             {addActions.map((a) => (
               <button key={a.key} role="menuitem" onClick={() => { setAddOpen(false); a.onClick() }}
                 className="w-full flex items-center gap-3 px-4 py-3 min-h-[44px] text-left rounded-lg hover:bg-theme-elevated transition-colors">
-                <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--accent-blue) 12%, transparent)', color: 'var(--accent-blue-text)' }}>
+                <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }}>
                   <a.icon size={18} />
                 </span>
                 <span className="min-w-0">

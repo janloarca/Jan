@@ -235,7 +235,7 @@ export default function NetWorthCard({ netWorth, returnYTD, ytdChange, returnSin
   // (rgb(19,19,31) → rgb(23,23,36)), que para la card hero es la dirección
   // correcta.
   return (
-    <div className={`card card-hero bg-gradient-to-br from-theme-card to-theme-surface p-5 sm:p-6 h-full flex flex-col${hasSide ? ' lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-x-8' : ''}`}>
+    <div className={`card card-hero p-5 sm:p-6 h-full flex flex-col${hasSide ? ' lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-x-8' : ''}`}>
       {/* Rediseño, sección 1 (hero). La card ocupa la fila entera del tablero,
           así que desde lg reparte su contenido en dos columnas: a la izquierda
           la cifra, el día, el YTD y la composición; a la derecha los
@@ -316,7 +316,7 @@ export default function NetWorthCard({ netWorth, returnYTD, ytdChange, returnSin
           // y se cortaba a la derecha: baja el tamaño según el largo real.
           const len = formatCurrency(displayValue, displayCur).length
           return len > 17 ? 'text-[1.35rem] sm:text-[2rem]' : len > 13 ? 'text-[1.75rem] sm:text-[2.5rem]' : 'text-[2.25rem] sm:text-[3rem]'
-        })()} leading-none tracking-tight font-bold font-mono mb-1.5`}
+        })()} leading-none tracking-tight font-medium font-mono mb-2`}
         style={{ color: 'var(--text-primary)' }} />
 
       {/* Today + YTD, one line. Direction lives ONLY in the small arrow —

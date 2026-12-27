@@ -3,91 +3,69 @@
 @tailwind utilities;
 
 :root {
-  /* Samsung Internet (y el modo oscuro forzado de Chrome Android) invierte a
-     la fuerza toda página que no declara su esquema de color: sobre la Hoja
-     eso mezcla nuestros tokens con una inversión automática. Declararlo le
-     dice al navegador que la página ya maneja su propio tema. */
   color-scheme: dark;
-  --bg-primary: #0A0A12;
-  --bg-secondary: rgba(22, 22, 35, 0.8);
-  --bg-card: rgba(25, 25, 40, 0.6);
-  --bg-card-hover: rgba(35, 35, 55, 0.7);
-  --bg-input: rgba(15, 15, 25, 0.8);
-  --bg-tertiary: rgba(45, 45, 65, 0.6);
-  --border-color: rgba(255, 255, 255, 0.08);
-  --border-primary: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --text-primary: #FFFFFF;
-  /* Lifted from 0.60/0.55: secondary copy was falling under AA contrast on the
-     dark base and read washed-out on iPad. Hierarchy is kept by the delta. */
-  --text-secondary: rgba(235, 235, 245, 0.72);
-  --text-muted: rgba(235, 235, 245, 0.62);
-  --accent-green: #34d399;
-  --accent-red: #f87171;
-  --text-negative: #f87171;
-  --accent-orange: #FF9F0A;
-  --accent-blue: #2563EB;
-  --accent-blue-strong: #1D4ED8;
-  --accent-blue-soft: #60A5FA;
-  /* FASE SI (B10): el azul de acento como TEXTO. --accent-blue (#2563EB) mide
-     3.2:1 sobre las cards oscuras y 3.9:1 sobre un fondo azul tenue en claro,
-     bajo el piso AA de 4.5 para texto chico. Este token es el que va en
-     `color:`; --accent-blue se queda para fondos, bordes y trazos. Medido con
-     lib/colorMath.js y fijado en lib/__tests__/palette.test.js. */
-  --accent-blue-text: #60A5FA;
-  --accent-purple: #BF5AF2;
-  --accent-pink: #F472B6;
-  --accent-cyan: #64D2FF;
-  --focus-ring: #2563EB;
-  --fill-primary: rgba(120, 120, 128, 0.36);
-  --fill-secondary: rgba(120, 120, 128, 0.32);
-  --card-bg: rgba(25, 25, 40, 0.6);
-  --card-border: rgba(255, 255, 255, 0.08);
-  --input-bg: rgba(15, 15, 25, 0.8);
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --shadow-elevated: 0 8px 32px rgba(0, 0, 0, 0.35);
-  --shadow-modal: 0 24px 80px rgba(0, 0, 0, 0.5);
-  --glass-blur: blur(20px);
-  --glass-blur-strong: blur(40px);
-  --glass-border: 1px solid rgba(255, 255, 255, 0.08);
-  --glass-border-color: rgba(255, 255, 255, 0.08);
-  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  /* Bloque gris de los skeletons. Token propio y no --bg-card-hover, que en tema
-     claro es #FFFFFF: sobre una card blanca eso hacía que TODO placeholder de
-     carga fuera literalmente invisible. Este valor reproduce exacto lo que el
-     tema oscuro ya renderizaba (rgb(35,35,55) al 0.7 por opacidad 0.5 = 0.35). */
-  --skeleton-base: rgba(35, 35, 55, 0.35);
-  /* La PISTA de una barra de progreso: el tramo que todavía NO se llenó, y el
-     anillo detrás de una dona. Mismo motivo que el token de arriba y el mismo
-     defecto por la puerta de al lado: usaba --bg-card-hover, que en tema claro
-     es #FFFFFF, así que sobre una card blanca la pista medía 1.000 de contraste
-     (medido con lib/colorMath.js) y desaparecía. Una barra sin pista visible se
-     lee COMPLETA: un plan de cuotas 23 de 36 parecía terminado.
-     El valor claro es el MISMO del borde de una card (#E5E7EB, 1.238), que es
-     el gris que esta app ya da por visible sobre una card porque dibuja con él
-     el contorno de todas. El oscuro reproduce exacto lo que ya renderizaba, así
-     que ese tema no se mueve un píxel. */
-  --track-base: rgba(35, 35, 55, 0.7);
+  /* ── Tokens oficiales del sistema de diseño (Tema Oscuro opcional) ── */
+  --bg-canvas: #1F1916;
+  --bg-surface: #2C221E;
+  --bg-subtle: #382D27;
+  --border-hairline: #4A3E36;
+  --text-primary: #EFECE6;
+  --text-secondary: #B5AFA6;
+  --text-muted: #A39B91;
+  --text-on-primary: #1F1916;
+  --accent-brand: #C4A26B;
+  --accent-brand-text: #CEAE78;
 
-  /* ── Movimiento ──────────────────────────────────────────────────────────
-     Antes de esto convivían CINCO duraciones escritas a mano (0.1s, 0.15s,
-     0.2s, 0.3s, 0.35s) y CERO curvas propias: toda transición caía al `ease`
-     por defecto del navegador, que acelera al empezar Y al terminar. Eso es
-     justo lo que hace que una interfaz se sienta descoordinada y barata: cada
-     control responde a un ritmo distinto y ninguno aterriza.
+  /* Logo "Bloques de horizonte" */
+  --logo-base: #EFECE6;
+  --logo-dot: #1F1916;
+  --logo-mid: #8E969E;
+  --logo-top: #5A5049;
+  --logo-brass: #C4A26B;
 
-     Tres duraciones, no cinco, y con un trabajo asignado a cada una:
-       fast  → respuesta a un toque (tiene que sentirse instantánea)
-       base  → un cambio de estado que el ojo debe seguir
-       slow  → algo que se REDIBUJA (una barra, un anillo, una serie)
+  /* Aliases internos de la app */
+  --bg-primary: #1F1916;
+  --bg-secondary: #2C221E;
+  --bg-card: #2C221E;
+  --bg-card-hover: #382D27;
+  --bg-input: #261E1B;
+  --bg-tertiary: #382D27;
+  --border-color: #4A3E36;
+  --border-primary: #4A3E36;
+  --border-subtle: rgba(239, 236, 230, 0.08);
 
-     Las curvas son las dos que hacen falta:
-       out  → todo lo que ENTRA o cambia sin que el usuario lo empuje: arranca
-              rápido y aterriza suave. Es la curva por defecto de esta app.
-       tap  → el rebote corto del toque, con un pelo de sobretiro al volver.
+  /* Semánticos financieros (mate, cero neón) */
+  --accent-green: #74B49B;
+  --accent-red: #D9827B;
+  --text-negative: #D9827B;
+  --accent-orange: #D8B372;
+  --accent-blue: #8C6E3F;
+  --accent-blue-strong: #7A5E33;
+  --accent-blue-soft: #C4A26B;
+  --accent-blue-text: #CEAE78;
+  --accent-purple: #A68BBF;
+  --accent-pink: #D494A3;
+  --accent-cyan: #7BA9B2;
+  --focus-ring: #C4A26B;
+  --fill-primary: rgba(181, 175, 166, 0.16);
+  --fill-secondary: rgba(181, 175, 166, 0.10);
+  --card-bg: #2C221E;
+  --card-border: #4A3E36;
+  --input-bg: #261E1B;
 
-     `prefers-reduced-motion` más abajo ya anula todo esto de un plumazo. */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.30);
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --glass-blur: none;
+  --glass-blur-strong: none;
+  --glass-border: 1px solid #4A3E36;
+  --glass-border-color: #4A3E36;
+  --glass-shine: none;
+  --skeleton-base: #382D27;
+  --track-base: #4A3E36;
+
   --dur-fast: 120ms;
   --dur-base: 220ms;
   --dur-slow: 420ms;
@@ -97,169 +75,162 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  /* Clean fintech light theme — flat surfaces, subtle borders, soft shadows */
-  --bg-primary: #F8F9FB;
-  --bg-secondary: #FFFFFF;
-  --bg-card: #FFFFFF;
-  --bg-card-hover: #FFFFFF;
+
+  /* ── Tokens oficiales del sistema de diseño (Modo Claro editorial) ── */
+  --bg-canvas: #EFECE6;
+  --bg-surface: #FAF8F5;
+  --bg-subtle: #E4E0D8;
+  --border-hairline: #D6D3CD;
+  --text-primary: #2C221E;
+  --text-secondary: #5C646B;
+  --text-muted: #5C646B;
+  --text-on-primary: #FAF8F5;
+  /* Latón #B08D57 para indicadores, bordes y anillos; #7D6032 (5.52:1 sobre
+     #FAF8F5, 4.96:1 sobre #EFECE6) donde el latón se lee como texto WCAG AA. */
+  --accent-brand: #B08D57;
+  --accent-brand-text: #7D6032;
+
+  /* Logo "Bloques de horizonte" */
+  --logo-base: #2C221E;
+  --logo-dot: #FAF8F5;
+  --logo-mid: #5C646B;
+  --logo-top: #D6D3CD;
+  --logo-brass: #B08D57;
+
+  /* Aliases internos de la app */
+  --bg-primary: #EFECE6;
+  --bg-secondary: #FAF8F5;
+  --bg-card: #FAF8F5;
+  --bg-card-hover: #FAF8F5;
   --bg-input: #FFFFFF;
-  --bg-tertiary: #F9FAFB;
-  --border-color: #E5E7EB;
-  --border-primary: #E5E7EB;
-  --border-subtle: #F3F4F6;
-  --text-primary: #111827;
-  --text-secondary: #374151;
-  /* gray-600 instead of gray-500: muted copy kept AA contrast on white but felt
-     faint next to the indigo accents; one step darker reads more professional. */
-  --text-muted: #4B5563;
-  --accent-blue: #2563EB;
-  --accent-blue-strong: #1D4ED8;
-  /* Los dos siguientes se oscurecieron un escalón porque sobre BLANCO se usan
-     como TEXTO, y ahí sus valores previos (#3B82F6 = 3.68:1, #059669 = 3.77:1)
-     no llegaban al mínimo de 4.5 para texto chico: la cifra de ahorro de Flujo,
-     los porcentajes de las tarjetas y el "actual" del Spreadsheet quedaban
-     lavados sobre la card. Ahora 5.17 y 5.48, medidos con lib/colorMath.js y
-     fijados en lib/__tests__/palette.test.js.
-     En tema claro esto deja a --accent-blue-soft igual que --accent-blue: es a
-     propósito, no un descuido. Sobre blanco no existe un azul MÁS claro que ese
-     que siga siendo legible como texto, así que la distinción "suave" solo
-     puede vivir en el tema oscuro, donde el fondo la permite. Los usos
-     decorativos (puntos de 2px) no notan la diferencia. */
-  --accent-blue-soft: #2563EB;
-  --accent-blue-text: #1D4ED8;
-  --accent-green: #047857;
-  --accent-red: #DC2626;
-  --text-negative: #DC2626;
-  --accent-orange: #D97706;
-  --accent-purple: #7C3AED;
-  --accent-pink: #DB2777;
-  --accent-cyan: #0891B2;
-  --focus-ring: #2563EB;
-  --fill-primary: rgba(120, 120, 128, 0.15);
-  --fill-secondary: rgba(120, 120, 128, 0.1);
-  --card-bg: #FFFFFF;
-  --card-border: #E5E7EB;
+  --bg-tertiary: #E4E0D8;
+  --border-color: #D6D3CD;
+  --border-primary: #D6D3CD;
+  --border-subtle: #E4E0D8;
+
+  /* Semánticos financieros mate (todos >= 5.4:1 sobre #FAF8F5 y #EFECE6) */
+  --accent-blue: #2C221E;
+  --accent-blue-strong: #1F1916;
+  --accent-blue-soft: #7D6032;
+  --accent-blue-text: #7D6032;
+  --accent-green: #2D6A4F;
+  --accent-red: #9E3B33;
+  --text-negative: #9E3B33;
+  --accent-orange: #7A561F;
+  --accent-purple: #6D4C7D;
+  --accent-pink: #8E4A5C;
+  --accent-cyan: #3E6B74;
+  --focus-ring: #B08D57;
+  --fill-primary: rgba(44, 34, 30, 0.08);
+  --fill-secondary: rgba(44, 34, 30, 0.05);
+  --card-bg: #FAF8F5;
+  --card-border: #D6D3CD;
   --input-bg: #FFFFFF;
 
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
-  --shadow-elevated: 0 4px 6px rgba(0, 0, 0, 0.04), 0 2px 4px rgba(0, 0, 0, 0.02);
-  --shadow-modal: 0 10px 15px rgba(0, 0, 0, 0.08), 0 4px 6px rgba(0, 0, 0, 0.04);
-  --glass-blur: blur(20px);
-  --glass-blur-strong: blur(40px);
-  --glass-border: 1px solid #E5E7EB;
-  --glass-border-color: #E5E7EB;
+  --shadow-card: 0 1px 2px rgba(44, 34, 30, 0.04);
+  --shadow-elevated: 0 2px 6px rgba(44, 34, 30, 0.06);
+  --shadow-modal: 0 8px 24px rgba(44, 34, 30, 0.10);
+  --glass-blur: none;
+  --glass-blur-strong: none;
+  --glass-border: 1px solid #D6D3CD;
+  --glass-border-color: #D6D3CD;
   --glass-shine: none;
-  --skeleton-base: #E8EAEE;
-  --track-base: #E5E7EB;
+  --skeleton-base: #E4E0D8;
+  --track-base: #D6D3CD;
 }
 
-/* Rediseño, sección 2: alto FIJO (desde lg) de las dos cards de composición,
-   Asignación de Activos y Análisis. Una sola variable para las dos, así cierran
-   en la misma línea y cambiar de pestaña no mueve el tablero. */
 :root { --composition-card-h: 560px; }
 
-/* Semantic alert tints (info / warning / error / success) — theme-aware so the
-   same component reads correct colors in both light and dark. */
+/* Semantic alert tints (info / warning / error / success) */
 :root {
-  /* Info uses the BRAND indigo (not a stray sky-blue) so notices read as part of
-     the same product, not a second accent. */
-  --alert-info-bg: rgba(37, 99, 235, 0.10); --alert-info-border: rgba(37, 99, 235, 0.30); --alert-info-icon: #60A5FA;
-  --alert-warn-bg: rgba(245, 158, 11, 0.10);   --alert-warn-border: rgba(245, 158, 11, 0.30);   --alert-warn-icon: #fbbf24;
-  --alert-error-bg: rgba(248, 113, 113, 0.10); --alert-error-border: rgba(248, 113, 113, 0.30); --alert-error-icon: #f87171;
-  --alert-success-bg: rgba(52, 211, 153, 0.10);--alert-success-border: rgba(52, 211, 153, 0.30);--alert-success-icon: #34d399;
+  --alert-info-bg: rgba(196, 162, 107, 0.12);  --alert-info-border: rgba(196, 162, 107, 0.30);  --alert-info-icon: #C4A26B;
+  --alert-warn-bg: rgba(216, 179, 114, 0.12);  --alert-warn-border: rgba(216, 179, 114, 0.30);  --alert-warn-icon: #D8B372;
+  --alert-error-bg: rgba(217, 130, 123, 0.12); --alert-error-border: rgba(217, 130, 123, 0.30); --alert-error-icon: #D9827B;
+  --alert-success-bg: rgba(116, 180, 155, 0.12); --alert-success-border: rgba(116, 180, 155, 0.30); --alert-success-icon: #74B49B;
 }
 [data-theme="light"] {
-  --alert-info-bg: #EFF4FF;    --alert-info-border: #BFD3FF;    --alert-info-icon: #2563EB;
-  /* warn-icon un escalón más oscuro por la misma razón: no siempre vive sobre
-     su propio fondo ámbar. El "?" de "revisá esta categoría" se pinta sobre la
-     card blanca, donde #D97706 medía 3.19:1. #B45309 da 5.02 ahí y sigue
-     pasando sobre el ámbar pálido de los banners. */
-  --alert-warn-bg: #FFFBEB;    --alert-warn-border: #FDE68A;    --alert-warn-icon: #B45309;
-  /* red-700, no red-600: sobre blanco #DC2626 pasa (4.83) pero sobre su propio
-     fondo teñido cae a 4.41, y un banner de error es justo donde el texto vive
-     sobre ese fondo. Lo destapó el guardián de abajo, no la vista. */
-  --alert-error-bg: #FEF2F2;   --alert-error-border: #FECACA;   --alert-error-icon: #B91C1C;
-  /* Mismo verde que --accent-green por la misma razón y para que no vuelvan a
-     divergir: era el único de los cuatro iconos de alerta que no llegaba a 4.5
-     sobre blanco (3.77 contra 4.83 de error y 5.17 de info). */
-  --alert-success-bg: #ECFDF5; --alert-success-border: #A7F3D0; --alert-success-icon: #047857;
+  --alert-info-bg: #EFECE6;    --alert-info-border: #D6D3CD;    --alert-info-icon: #2C221E;
+  --alert-warn-bg: #F5EFE2;    --alert-warn-border: #DFCFAF;    --alert-warn-icon: #7A561F;
+  --alert-error-bg: #F7EAE8;   --alert-error-border: #E5C5C1;   --alert-error-icon: #9E3B33;
+  --alert-success-bg: #EBF3EE; --alert-success-border: #C9DFD2; --alert-success-icon: #2D6A4F;
 }
 
-/* Glass opacity variants — needed because Tailwind can't apply /NN to CSS-var colors */
-.bg-theme-base\/95 { background-color: rgba(10, 10, 18, 0.95); }
-.bg-theme-base\/80 { background-color: rgba(10, 10, 18, 0.80); }
-.bg-theme-base\/60 { background-color: rgba(10, 10, 18, 0.60); }
-.bg-theme-base\/50 { background-color: rgba(10, 10, 18, 0.50); }
-.bg-theme-surface\/80 { background-color: rgba(22, 22, 35, 0.80); }
-.bg-theme-card\/95 { background-color: rgba(25, 25, 40, 0.95); }
-.bg-theme-card\/80 { background-color: rgba(25, 25, 40, 0.80); }
-.bg-theme-card\/60 { background-color: rgba(25, 25, 40, 0.60); }
-.bg-theme-card\/50 { background-color: rgba(25, 25, 40, 0.50); }
-.bg-theme-card\/40 { background-color: rgba(25, 25, 40, 0.40); }
-.bg-theme-elevated\/60 { background-color: rgba(35, 35, 55, 0.60); }
-.bg-theme-elevated\/50 { background-color: rgba(35, 35, 55, 0.50); }
-.bg-theme-elevated\/30 { background-color: rgba(35, 35, 55, 0.30); }
+/* Surface opacity variants */
+.bg-theme-base\/95 { background-color: rgba(31, 25, 22, 0.96); }
+.bg-theme-base\/80 { background-color: rgba(31, 25, 22, 0.88); }
+.bg-theme-base\/60 { background-color: rgba(31, 25, 22, 0.72); }
+.bg-theme-base\/50 { background-color: rgba(31, 25, 22, 0.60); }
+.bg-theme-surface\/80 { background-color: #2C221E; }
+.bg-theme-card\/95 { background-color: #2C221E; }
+.bg-theme-card\/80 { background-color: #2C221E; }
+.bg-theme-card\/60 { background-color: #2C221E; }
+.bg-theme-card\/50 { background-color: #2C221E; }
+.bg-theme-card\/40 { background-color: #2C221E; }
+.bg-theme-elevated\/60 { background-color: #382D27; }
+.bg-theme-elevated\/50 { background-color: #382D27; }
+.bg-theme-elevated\/30 { background-color: rgba(56, 45, 39, 0.60); }
 
-[data-theme="light"] .bg-theme-base\/95 { background-color: rgba(248, 249, 251, 0.95); }
-[data-theme="light"] .bg-theme-base\/80 { background-color: rgba(248, 249, 251, 0.80); }
-[data-theme="light"] .bg-theme-base\/60 { background-color: rgba(248, 249, 251, 0.60); }
-[data-theme="light"] .bg-theme-base\/50 { background-color: rgba(248, 249, 251, 0.50); }
-[data-theme="light"] .bg-theme-surface\/80 { background-color: #FFFFFF; }
-[data-theme="light"] .bg-theme-card\/95 { background-color: #FFFFFF; }
-[data-theme="light"] .bg-theme-card\/80 { background-color: #FFFFFF; }
-[data-theme="light"] .bg-theme-card\/60 { background-color: #FFFFFF; }
-[data-theme="light"] .bg-theme-card\/50 { background-color: #F9FAFB; }
-[data-theme="light"] .bg-theme-card\/40 { background-color: #F9FAFB; }
-[data-theme="light"] .bg-theme-elevated\/60 { background-color: #F9FAFB; }
-[data-theme="light"] .bg-theme-elevated\/50 { background-color: #F9FAFB; }
-[data-theme="light"] .bg-theme-elevated\/30 { background-color: #F3F4F6; }
+[data-theme="light"] .bg-theme-base\/95 { background-color: #EFECE6; }
+[data-theme="light"] .bg-theme-base\/80 { background-color: rgba(239, 236, 230, 0.92); }
+[data-theme="light"] .bg-theme-base\/60 { background-color: rgba(239, 236, 230, 0.80); }
+[data-theme="light"] .bg-theme-base\/50 { background-color: rgba(239, 236, 230, 0.70); }
+[data-theme="light"] .bg-theme-surface\/80 { background-color: #FAF8F5; }
+[data-theme="light"] .bg-theme-card\/95 { background-color: #FAF8F5; }
+[data-theme="light"] .bg-theme-card\/80 { background-color: #FAF8F5; }
+[data-theme="light"] .bg-theme-card\/60 { background-color: #FAF8F5; }
+[data-theme="light"] .bg-theme-card\/50 { background-color: #EFECE6; }
+[data-theme="light"] .bg-theme-card\/40 { background-color: #EFECE6; }
+[data-theme="light"] .bg-theme-elevated\/60 { background-color: #EFECE6; }
+[data-theme="light"] .bg-theme-elevated\/50 { background-color: #EFECE6; }
+[data-theme="light"] .bg-theme-elevated\/30 { background-color: #E4E0D8; }
 
-/* Hover glass variants */
-/* Estas replican utilidades hover: a mano (Tailwind no puede aplicar /NN a un color
-   que es una variable CSS), asi que la bandera `hoverOnlyWhenSupported` del config NO
-   las alcanza: hay que guardarlas explicitamente o en un telefono se quedan pegadas
-   despues del primer toque, que es justo lo que esa bandera vino a arreglar. */
 @media (hover: hover) and (pointer: fine) {
-  .hover\:bg-theme-elevated:hover { background-color: var(--bg-card-hover); }
-  .hover\:bg-theme-base:hover { background-color: var(--bg-primary); }
-  .hover\:bg-theme-card:hover { background-color: var(--bg-card); }
-  .hover\:bg-theme-elevated\/30:hover { background-color: rgba(35, 35, 55, 0.30); }
-  [data-theme="light"] .hover\:bg-theme-elevated:hover { background-color: var(--bg-card-hover); }
-  [data-theme="light"] .hover\:bg-theme-base:hover { background-color: var(--bg-primary); }
-  [data-theme="light"] .hover\:bg-theme-card:hover { background-color: var(--bg-card); }
-  [data-theme="light"] .hover\:bg-theme-elevated\/30:hover { background-color: rgba(255, 255, 255, 0.25); }
+  .hover\:bg-theme-elevated:hover { background-color: var(--bg-subtle); }
+  .hover\:bg-theme-base:hover { background-color: var(--bg-canvas); }
+  .hover\:bg-theme-card:hover { background-color: var(--bg-surface); }
+  .hover\:bg-theme-elevated\/30:hover { background-color: var(--bg-subtle); }
+  [data-theme="light"] .hover\:bg-theme-elevated:hover { background-color: #E4E0D8; }
+  [data-theme="light"] .hover\:bg-theme-base:hover { background-color: #EFECE6; }
+  [data-theme="light"] .hover\:bg-theme-card:hover { background-color: #FAF8F5; }
+  [data-theme="light"] .hover\:bg-theme-elevated\/30:hover { background-color: #E4E0D8; }
 }
 
-/* Gradient glass variants */
-.from-theme-card { --tw-gradient-from: var(--bg-card); }
-.to-theme-surface { --tw-gradient-to: var(--bg-secondary); }
+.from-theme-card { --tw-gradient-from: var(--bg-surface); }
+.to-theme-surface { --tw-gradient-to: var(--bg-surface); }
 
-/* Border opacity variants */
-.border-glass-border\/30 { border-color: rgba(255, 255, 255, 0.03); }
-.border-glass-border\/40 { border-color: rgba(255, 255, 255, 0.04); }
-.border-glass-border\/50 { border-color: rgba(255, 255, 255, 0.05); }
-.border-glass-border\/60 { border-color: rgba(255, 255, 255, 0.06); }
-[data-theme="light"] .border-glass-border\/30 { border-color: rgba(0, 0, 0, 0.03); }
-[data-theme="light"] .border-glass-border\/40 { border-color: rgba(0, 0, 0, 0.04); }
-[data-theme="light"] .border-glass-border\/50 { border-color: rgba(0, 0, 0, 0.05); }
-[data-theme="light"] .border-glass-border\/60 { border-color: rgba(0, 0, 0, 0.06); }
+.border-glass-border\/30 { border-color: var(--border-hairline); }
+.border-glass-border\/40 { border-color: var(--border-hairline); }
+.border-glass-border\/50 { border-color: var(--border-hairline); }
+.border-glass-border\/60 { border-color: var(--border-hairline); }
+[data-theme="light"] .border-glass-border\/30 { border-color: #D6D3CD; }
+[data-theme="light"] .border-glass-border\/40 { border-color: #D6D3CD; }
+[data-theme="light"] .border-glass-border\/50 { border-color: #D6D3CD; }
+[data-theme="light"] .border-glass-border\/60 { border-color: #D6D3CD; }
 
 * {
   box-sizing: border-box;
 }
 
 body {
-  background-color: var(--bg-primary);
+  background: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, 'Helvetica Neue', sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color var(--dur-slow) var(--ease-out), color var(--dur-slow) var(--ease-out);
-  /* Tabular figures everywhere so numbers never shift width when they change */
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-x: clip;
+}
+
+h1, h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.font-mono,
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* Focus accessibility */
@@ -465,91 +436,108 @@ textarea:focus-visible {
 [data-theme="light"] .border-amber-500\/20 { border-color: rgba(217, 119, 6, 0.2) !important; }
 [data-theme="light"] .text-red-500\/60 { color: rgba(220, 38, 38, 0.75) !important; }
 
-/* Light mode — pale text → darker for readability */
-[data-theme="light"] .text-white\/70 { color: rgba(26, 26, 46, 0.7) !important; }
-[data-theme="light"] .text-blue-200\/70 { color: rgba(91, 104, 232, 0.7) !important; }
-[data-theme="light"] .text-blue-300 { color: var(--accent-blue-text) !important; }
-[data-theme="light"] .text-blue-300\/80 { color: rgba(91, 104, 232, 0.85) !important; }
-[data-theme="light"] .text-blue-500 { color: var(--accent-blue-text) !important; }
-[data-theme="light"] .text-blue-500\/60 { color: rgba(91, 104, 232, 0.7) !important; }
-[data-theme="light"] .text-blue-600 { color: var(--accent-blue-strong) !important; }
-[data-theme="light"] .text-blue-700 { color: #3B4BC0 !important; }
-[data-theme="light"] .text-emerald-300\/70 { color: rgba(5, 150, 105, 0.85) !important; }
-[data-theme="light"] .text-emerald-400\/60 { color: rgba(5, 150, 105, 0.75) !important; }
-[data-theme="light"] .text-emerald-400\/70 { color: rgba(5, 150, 105, 0.8) !important; }
-[data-theme="light"] .text-emerald-500 { color: #059669 !important; }
-[data-theme="light"] .text-emerald-500\/60 { color: rgba(5, 150, 105, 0.75) !important; }
-[data-theme="light"] .text-emerald-500\/70 { color: rgba(5, 150, 105, 0.85) !important; }
-[data-theme="light"] .text-emerald-600 { color: #047857 !important; }
-[data-theme="light"] .text-red-300 { color: #dc2626 !important; }
-[data-theme="light"] .text-red-400\/70 { color: rgba(220, 38, 38, 0.8) !important; }
-[data-theme="light"] .text-red-400\/80 { color: rgba(220, 38, 38, 0.85) !important; }
-[data-theme="light"] .text-red-500 { color: #dc2626 !important; }
-[data-theme="light"] .text-red-500\/70 { color: rgba(220, 38, 38, 0.8) !important; }
-[data-theme="light"] .text-red-600 { color: #b91c1c !important; }
-[data-theme="light"] .text-amber-300\/70 { color: rgba(180, 100, 0, 0.85) !important; }
-[data-theme="light"] .text-amber-500 { color: #d97706 !important; }
-[data-theme="light"] .text-amber-500\/60 { color: rgba(217, 119, 6, 0.75) !important; }
-[data-theme="light"] .text-amber-600 { color: #b45309 !important; }
-[data-theme="light"] .text-amber-700 { color: #92400e !important; }
-[data-theme="light"] .text-cyan-300 { color: #0097A7 !important; }
-[data-theme="light"] .text-cyan-500 { color: #0097A7 !important; }
-[data-theme="light"] .text-cyan-500\/70 { color: rgba(0, 151, 167, 0.85) !important; }
-[data-theme="light"] .text-cyan-600 { color: #00838F !important; }
-[data-theme="light"] .text-orange-400 { color: #d97706 !important; }
-[data-theme="light"] .text-pink-400 { color: #db2777 !important; }
-[data-theme="light"] .text-violet-400 { color: #7c3aed !important; }
-[data-theme="light"] .text-green-400 { color: #059669 !important; }
-[data-theme="light"] .text-green-600 { color: #047857 !important; }
+/* Light mode — semantic & neutral editorial overrides (matte, zero neon) */
+[data-theme="light"] .text-white\/70 { color: rgba(44, 34, 30, 0.72) !important; }
+[data-theme="light"] .text-blue-200\/70 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .text-blue-300 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .text-blue-300\/80 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .text-blue-500 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .text-blue-500\/60 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .text-blue-600 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .text-blue-700 { color: var(--text-primary) !important; }
+[data-theme="light"] .text-emerald-300,
+[data-theme="light"] .text-emerald-300\/70,
+[data-theme="light"] .text-emerald-400,
+[data-theme="light"] .text-emerald-400\/60,
+[data-theme="light"] .text-emerald-400\/70,
+[data-theme="light"] .text-emerald-500,
+[data-theme="light"] .text-emerald-500\/60,
+[data-theme="light"] .text-emerald-500\/70,
+[data-theme="light"] .text-emerald-600,
+[data-theme="light"] .text-green-400,
+[data-theme="light"] .text-green-600 { color: #2D6A4F !important; }
+[data-theme="light"] .text-red-300,
+[data-theme="light"] .text-red-400,
+[data-theme="light"] .text-red-400\/70,
+[data-theme="light"] .text-red-400\/80,
+[data-theme="light"] .text-red-500,
+[data-theme="light"] .text-red-500\/60,
+[data-theme="light"] .text-red-500\/70,
+[data-theme="light"] .text-red-600,
+[data-theme="light"] .text-rose-400,
+[data-theme="light"] .text-rose-500,
+[data-theme="light"] .text-rose-600 { color: #9E3B33 !important; }
+[data-theme="light"] .text-amber-300\/70,
+[data-theme="light"] .text-amber-400,
+[data-theme="light"] .text-amber-500,
+[data-theme="light"] .text-amber-500\/60,
+[data-theme="light"] .text-amber-600,
+[data-theme="light"] .text-amber-700,
+[data-theme="light"] .text-orange-400 { color: #7A561F !important; }
+[data-theme="light"] .text-cyan-300,
+[data-theme="light"] .text-cyan-500,
+[data-theme="light"] .text-cyan-500\/70,
+[data-theme="light"] .text-cyan-600 { color: #3E6B74 !important; }
+[data-theme="light"] .text-pink-400 { color: #8E4A5C !important; }
+[data-theme="light"] .text-purple-400,
+[data-theme="light"] .text-violet-400 { color: #6D4C7D !important; }
 
-/* Light mode — background/border accents */
-[data-theme="light"] .bg-blue-500\/20 { background-color: rgba(91, 104, 232, 0.12) !important; }
-[data-theme="light"] .bg-blue-500\/30 { background-color: rgba(91, 104, 232, 0.15) !important; }
-[data-theme="light"] .bg-blue-500\/60 { background-color: rgba(91, 104, 232, 0.25) !important; }
-[data-theme="light"] .bg-blue-600\/20 { background-color: rgba(91, 104, 232, 0.1) !important; }
-[data-theme="light"] .bg-blue-600\/30 { background-color: rgba(91, 104, 232, 0.15) !important; }
-[data-theme="light"] .bg-blue-700 { background-color: #3B4BC0 !important; }
-[data-theme="light"] .bg-emerald-500\/5 { background-color: rgba(5, 150, 105, 0.06) !important; }
-[data-theme="light"] .bg-emerald-500\/8 { background-color: rgba(5, 150, 105, 0.08) !important; }
-[data-theme="light"] .bg-emerald-500\/15 { background-color: rgba(5, 150, 105, 0.12) !important; }
-[data-theme="light"] .bg-emerald-500\/20 { background-color: rgba(5, 150, 105, 0.12) !important; }
-[data-theme="light"] .bg-emerald-500\/30 { background-color: rgba(5, 150, 105, 0.15) !important; }
-[data-theme="light"] .bg-emerald-600 { background-color: #047857 !important; }
-[data-theme="light"] .bg-emerald-600\/20 { background-color: rgba(5, 150, 105, 0.12) !important; }
-[data-theme="light"] .bg-emerald-600\/30 { background-color: rgba(5, 150, 105, 0.15) !important; }
-[data-theme="light"] .bg-emerald-600\/40 { background-color: rgba(5, 150, 105, 0.2) !important; }
-[data-theme="light"] .bg-red-500\/5 { background-color: rgba(220, 38, 38, 0.06) !important; }
-[data-theme="light"] .bg-red-500\/8 { background-color: rgba(220, 38, 38, 0.08) !important; }
-[data-theme="light"] .bg-red-500\/15 { background-color: rgba(220, 38, 38, 0.12) !important; }
-[data-theme="light"] .bg-red-500\/20 { background-color: rgba(220, 38, 38, 0.12) !important; }
-[data-theme="light"] .bg-red-500\/40 { background-color: rgba(220, 38, 38, 0.2) !important; }
-[data-theme="light"] .bg-red-600 { background-color: #b91c1c !important; }
-[data-theme="light"] .bg-red-600\/20 { background-color: rgba(220, 38, 38, 0.12) !important; }
-[data-theme="light"] .bg-amber-500\/5 { background-color: rgba(217, 119, 6, 0.06) !important; }
-[data-theme="light"] .bg-amber-500\/15 { background-color: rgba(217, 119, 6, 0.12) !important; }
-[data-theme="light"] .bg-amber-500\/20 { background-color: rgba(217, 119, 6, 0.12) !important; }
-[data-theme="light"] .bg-amber-500\/30 { background-color: rgba(217, 119, 6, 0.15) !important; }
-[data-theme="light"] .bg-cyan-500\/10 { background-color: rgba(0, 151, 167, 0.08) !important; }
-[data-theme="light"] .bg-cyan-500\/20 { background-color: rgba(0, 151, 167, 0.1) !important; }
-[data-theme="light"] .bg-cyan-500\/30 { background-color: rgba(0, 151, 167, 0.15) !important; }
-[data-theme="light"] .bg-purple-500\/10 { background-color: rgba(124, 58, 237, 0.08) !important; }
-[data-theme="light"] .bg-purple-500\/20 { background-color: rgba(124, 58, 237, 0.12) !important; }
-[data-theme="light"] .border-emerald-500\/20 { border-color: rgba(5, 150, 105, 0.2) !important; }
-[data-theme="light"] .border-emerald-500\/30 { border-color: rgba(5, 150, 105, 0.3) !important; }
-[data-theme="light"] .border-emerald-500\/50 { border-color: rgba(5, 150, 105, 0.5) !important; }
-[data-theme="light"] .border-emerald-400 { border-color: #059669 !important; }
-[data-theme="light"] .border-red-500\/20 { border-color: rgba(220, 38, 38, 0.2) !important; }
-[data-theme="light"] .border-red-500\/30 { border-color: rgba(220, 38, 38, 0.3) !important; }
-[data-theme="light"] .border-red-500\/40 { border-color: rgba(220, 38, 38, 0.4) !important; }
-[data-theme="light"] .border-red-500\/50 { border-color: rgba(220, 38, 38, 0.5) !important; }
-[data-theme="light"] .border-amber-500\/30 { border-color: rgba(217, 119, 6, 0.3) !important; }
-[data-theme="light"] .border-amber-500\/40 { border-color: rgba(217, 119, 6, 0.4) !important; }
-[data-theme="light"] .border-blue-500\/20 { border-color: rgba(91, 104, 232, 0.2) !important; }
-[data-theme="light"] .border-blue-500\/30 { border-color: rgba(91, 104, 232, 0.3) !important; }
-[data-theme="light"] .border-blue-500\/40 { border-color: rgba(91, 104, 232, 0.4) !important; }
-[data-theme="light"] .border-blue-500\/50 { border-color: rgba(91, 104, 232, 0.5) !important; }
-[data-theme="light"] .border-cyan-500\/20 { border-color: rgba(0, 151, 167, 0.2) !important; }
-[data-theme="light"] .border-cyan-500\/30 { border-color: rgba(0, 151, 167, 0.3) !important; }
+/* Light mode — matte background/border accents */
+[data-theme="light"] .bg-blue-500\/10,
+[data-theme="light"] .bg-blue-500\/15,
+[data-theme="light"] .bg-blue-500\/20,
+[data-theme="light"] .bg-blue-500\/30,
+[data-theme="light"] .bg-blue-600\/20,
+[data-theme="light"] .bg-blue-600\/30 { background-color: #EFECE6 !important; }
+[data-theme="light"] .bg-blue-500\/60 { background-color: #E4E0D8 !important; }
+[data-theme="light"] .bg-blue-700 { background-color: #2C221E !important; }
+[data-theme="light"] .bg-emerald-500\/5,
+[data-theme="light"] .bg-emerald-500\/8,
+[data-theme="light"] .bg-emerald-500\/10,
+[data-theme="light"] .bg-emerald-500\/15,
+[data-theme="light"] .bg-emerald-500\/20,
+[data-theme="light"] .bg-emerald-500\/30,
+[data-theme="light"] .bg-emerald-500\/40,
+[data-theme="light"] .bg-emerald-600\/20,
+[data-theme="light"] .bg-emerald-600\/30,
+[data-theme="light"] .bg-emerald-600\/40 { background-color: #EBF3EE !important; }
+[data-theme="light"] .bg-emerald-600 { background-color: #2D6A4F !important; }
+[data-theme="light"] .bg-red-500\/5,
+[data-theme="light"] .bg-red-500\/8,
+[data-theme="light"] .bg-red-500\/10,
+[data-theme="light"] .bg-red-500\/15,
+[data-theme="light"] .bg-red-500\/20,
+[data-theme="light"] .bg-red-500\/40,
+[data-theme="light"] .bg-red-600\/20 { background-color: #F7EAE8 !important; }
+[data-theme="light"] .bg-red-600 { background-color: #9E3B33 !important; }
+[data-theme="light"] .bg-amber-500\/5,
+[data-theme="light"] .bg-amber-500\/8,
+[data-theme="light"] .bg-amber-500\/10,
+[data-theme="light"] .bg-amber-500\/15,
+[data-theme="light"] .bg-amber-500\/20,
+[data-theme="light"] .bg-amber-500\/30 { background-color: #F5EFE2 !important; }
+[data-theme="light"] .bg-cyan-500\/10,
+[data-theme="light"] .bg-cyan-500\/20,
+[data-theme="light"] .bg-cyan-500\/30 { background-color: #EFECE6 !important; }
+[data-theme="light"] .bg-purple-500\/10,
+[data-theme="light"] .bg-purple-500\/20 { background-color: #EFECE6 !important; }
+[data-theme="light"] .border-emerald-500\/20,
+[data-theme="light"] .border-emerald-500\/30,
+[data-theme="light"] .border-emerald-500\/50,
+[data-theme="light"] .border-emerald-400 { border-color: #C9DFD2 !important; }
+[data-theme="light"] .border-red-500\/20,
+[data-theme="light"] .border-red-500\/30,
+[data-theme="light"] .border-red-500\/40,
+[data-theme="light"] .border-red-500\/50 { border-color: #E5C5C1 !important; }
+[data-theme="light"] .border-amber-500\/20,
+[data-theme="light"] .border-amber-500\/30,
+[data-theme="light"] .border-amber-500\/40 { border-color: #DFCFAF !important; }
+[data-theme="light"] .border-blue-500\/20,
+[data-theme="light"] .border-blue-500\/30,
+[data-theme="light"] .border-blue-500\/40,
+[data-theme="light"] .border-blue-500\/50 { border-color: #D6D3CD !important; }
+[data-theme="light"] .border-cyan-500\/20,
+[data-theme="light"] .border-cyan-500\/30 { border-color: #D6D3CD !important; }
 
 /* Custom scrollbar — glass style with fade */
 * {
@@ -883,13 +871,13 @@ html[data-ptr="on"] body {
   gap: 0.5rem;
   padding: 0.5rem 1.25rem;
   font-size: 0.875rem;
-  font-weight: 600;
-  border-radius: 12px;
-  background: var(--accent-blue);
-  color: #fff;
-  border: none;
-  box-shadow: var(--glass-shine), 0 2px 8px rgba(37, 99, 235, 0.25);
-  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-tap);
+  font-weight: 500;
+  border-radius: 10px;
+  background: var(--text-primary);
+  color: var(--text-on-primary);
+  border: 1px solid var(--text-primary);
+  box-shadow: none;
+  transition: opacity var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-tap);
   cursor: pointer;
 }
 /* FASE ME3: los :hover de .btn-* estaban SIN guard. La bandera
@@ -899,8 +887,7 @@ html[data-ptr="on"] body {
    llevan las réplicas de utilidades hover de más arriba. */
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover {
-    background: var(--accent-blue-strong);
-    box-shadow: var(--glass-shine), 0 4px 16px rgba(37, 99, 235, 0.35);
+    opacity: 0.9;
   }
 }
 .btn-primary:active { transform: scale(0.97); }
@@ -918,14 +905,12 @@ html[data-ptr="on"] body {
   padding: 0.5rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 500;
-  border-radius: 12px;
-  background: var(--bg-card);
+  border-radius: 10px;
+  background: var(--bg-surface);
   color: var(--text-primary);
-  border: var(--glass-border);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--shadow-card);
-  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-tap);
+  border: 1px solid var(--border-hairline);
+  box-shadow: none;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-tap);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -965,11 +950,11 @@ html[data-ptr="on"] body {
   gap: 0.5rem;
   padding: 0.5rem 1.25rem;
   font-size: 0.875rem;
-  font-weight: 600;
-  border-radius: 12px;
-  background: rgba(248, 113, 113, 0.15);
+  font-weight: 500;
+  border-radius: 10px;
+  background: var(--alert-error-bg);
   color: var(--accent-red);
-  border: 1px solid rgba(248, 113, 113, 0.2);
+  border: 1px solid var(--alert-error-border);
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-tap);
   cursor: pointer;
 }
@@ -981,8 +966,8 @@ html[data-ptr="on"] body {
 .btn-danger:active { transform: scale(0.97); }
 
 .input-focus:focus {
-  border-color: var(--accent-blue);
-  box-shadow: 0 0 0 1px var(--accent-blue);
+  border-color: var(--accent-brand);
+  box-shadow: 0 0 0 1px var(--accent-brand);
   outline: none;
 }
 
@@ -1136,7 +1121,7 @@ button, [role="button"], summary, a[href], label, select {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: var(--glass-border);
-  box-shadow: 0 0 12px rgba(37, 99, 235, 0.2), var(--shadow-card);
+  box-shadow: 0 0 12px rgba(176, 141, 87, 0.2), var(--shadow-card);
 }
 
 /* Aquí vivía `.text-slate-500 { color: #7c8a9c }`, una regla MUERTA: perdía por
@@ -1190,7 +1175,7 @@ button[aria-label="Close"] {
   --dsg-header-background-color: var(--bg-secondary);
   --dsg-header-text-color: var(--text-secondary);
   --dsg-cell-text-color: var(--text-primary);
-  --dsg-selection-background-color: rgba(37, 99, 235, 0.08);
+  --dsg-selection-background-color: rgba(176, 141, 87, 0.08);
   background: var(--bg-primary);
   font-size: 13px;
 }
@@ -1216,13 +1201,13 @@ button[aria-label="Close"] {
    the primary CTA becomes near-black; pills use a soft indigo wash.
    ============================================================ */
 [data-theme="light"] .btn-primary {
-  background: #111827;
-  color: #FFFFFF;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  background: #2C221E;
+  color: #FAF8F5;
+  box-shadow: none;
 }
 @media (hover: hover) and (pointer: fine) {
   [data-theme="light"] .btn-primary:hover {
-    background: #1F2937;
+    background: #1F1916;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
   }
 }
@@ -1320,87 +1305,90 @@ html[data-journey="1"] .fixed.inset-0.z-50 > * {
    rellenos de superficies del dibujo. Los acentos por tipo de edificio viven
    en lib/worldPalette.js porque se leen igual en los dos temas. */
 .world-scene {
-  --w-sky-1: #0b1020;
-  --w-sky-2: #141b33;
-  --w-ground: #1e2740;
-  --w-ground-l: #151c30;
-  --w-ground-r: #0f1526;
-  --w-road: #262f4a;
-  --w-street-line: rgba(226, 232, 240, 0.28);
-  --w-plot: #222c47;
-  --w-plot-edge: rgba(148, 163, 184, 0.22);
-  --w-park: #1d3a33;
-  --w-wall-l: #2a3350;
-  --w-wall-r: #222a44;
-  --w-floor: #2b3456;
-  --w-floor-edge: rgba(148, 163, 184, 0.25);
-  --w-slab-l: #39446a;
-  --w-slab-r: #2c3556;
-  --w-roof: #3a4466;
-  --w-side-l: #303a5c;
-  --w-side-r: #252e4c;
-  --w-post: #8b97b8;
-  --w-glass: rgba(147, 197, 253, 0.10);
-  --w-glass-edge: rgba(191, 219, 254, 0.45);
-  --w-window: #1b2340;
-  --w-window-lit: #fcd98a;
-  --w-interior: rgba(253, 224, 140, 0.10);
-  --w-shadow: rgba(0, 0, 0, 0.45);
-  --w-desk: #4b5578;
-  --w-desk-top: #5d688f;
-  --w-screen: #93c5fd;
-  --w-tree: #2f7d5b;
-  --w-tree-2: #3f9b70;
-  --w-trunk: #6b4a2e;
-  --w-box: #b98a52;
-  --w-metal: #94a3b8;
-  --w-lamp-glow: rgba(253, 224, 140, 0.35);
-  --w-label-bg: rgba(15, 20, 38, 0.82);
-  --w-label-text: #e5e7eb;
-  --w-label-sub: #a5b0c8;
-  --w-focus: #60a5fa;
-  background: radial-gradient(120% 90% at 50% 15%, var(--w-sky-2), var(--w-sky-1));
+  /* Maqueta arquitectónica cálida (tema oscuro opcional, cero neón) */
+  --w-sky-1: #1F1916;
+  --w-sky-2: #28201C;
+  --w-ground: #332924;
+  --w-ground-l: #29201C;
+  --w-ground-r: #221B17;
+  --w-road: #3C312B;
+  --w-street-line: rgba(239, 236, 230, 0.22);
+  --w-plot: #382D27;
+  --w-plot-edge: rgba(196, 162, 107, 0.22);
+  --w-park: #2D3D34;
+  --w-wall-l: #453A33;
+  --w-wall-r: #362C26;
+  --w-floor: #4A3E36;
+  --w-floor-edge: rgba(239, 236, 230, 0.14);
+  --w-slab-l: #5A4D44;
+  --w-slab-r: #3E332C;
+  --w-roof: #4E423A;
+  --w-side-l: #4A3E36;
+  --w-side-r: #352B25;
+  --w-post: #8E969E;
+  --w-glass: rgba(181, 175, 166, 0.18);
+  --w-glass-edge: rgba(196, 162, 107, 0.32);
+  --w-window: #3E454C;
+  --w-window-lit: #525B63;
+  --w-interior: rgba(239, 236, 230, 0.04);
+  --w-shadow: rgba(10, 7, 5, 0.38);
+  --w-desk: #5A4D44;
+  --w-desk-top: #6B5C52;
+  --w-screen: #8E969E;
+  --w-tree: #557A67;
+  --w-tree-2: #69917C;
+  --w-trunk: #7A5C43;
+  --w-box: #C4A26B;
+  --w-metal: #8E969E;
+  --w-lamp-glow: rgba(196, 162, 107, 0);
+  --w-label-bg: rgba(44, 34, 30, 0.94);
+  --w-label-text: #EFECE6;
+  --w-label-sub: #B5AFA6;
+  --w-focus: #C4A26B;
+  background: var(--bg-surface);
 }
 [data-theme="light"] .world-scene {
-  --w-sky-1: #eef2f7;
-  --w-sky-2: #fbfcfe;
-  --w-ground: #e3e9f1;
-  --w-ground-l: #cdd6e2;
-  --w-ground-r: #bcc7d6;
-  --w-road: #d3dbe6;
-  --w-street-line: rgba(255, 255, 255, 0.95);
-  --w-plot: #edf1f6;
-  --w-plot-edge: rgba(100, 116, 139, 0.18);
-  --w-park: #d4ecd9;
-  --w-wall-l: #f4f6fa;
-  --w-wall-r: #e3e8f0;
-  --w-floor: #f8fafc;
-  --w-floor-edge: rgba(100, 116, 139, 0.25);
-  --w-slab-l: #ffffff;
-  --w-slab-r: #e6ebf2;
-  --w-roof: #ffffff;
-  --w-side-l: #f1f4f9;
-  --w-side-r: #dbe2ec;
-  --w-post: #94a3b8;
-  --w-glass: rgba(186, 220, 255, 0.22);
-  --w-glass-edge: rgba(100, 140, 190, 0.45);
-  --w-window: #c9d9ec;
-  --w-window-lit: #c9d9ec;
-  --w-interior: rgba(255, 255, 255, 0);
-  --w-shadow: rgba(30, 41, 59, 0.16);
-  --w-desk: #cbd5e1;
-  --w-desk-top: #e2e8f0;
-  --w-screen: #1e293b;
-  --w-tree: #4ea36f;
-  --w-tree-2: #6cbf86;
-  --w-trunk: #9a7350;
-  --w-box: #d4ad78;
-  --w-metal: #94a3b8;
-  --w-lamp-glow: rgba(253, 224, 140, 0);
-  --w-label-bg: rgba(255, 255, 255, 0.92);
-  --w-label-text: #111827;
-  --w-label-sub: #4b5563;
-  --w-focus: #2563eb;
+  /* Maqueta arquitectónica diurna mate: Piedra Travertino, Nogal, Acero, Latón */
+  --w-sky-1: #FAF8F5;
+  --w-sky-2: #FAF8F5;
+  --w-ground: #E9E4DC;
+  --w-ground-l: #DDD6CB;
+  --w-ground-r: #CEC6B9;
+  --w-road: #E2DCD2;
+  --w-street-line: #D6D3CD;
+  --w-plot: #EFECE6;
+  --w-plot-edge: #D6D3CD;
+  --w-park: #DCE5DC;
+  --w-wall-l: #F4F0E8;
+  --w-wall-r: #E3DDD2;
+  --w-floor: #F7F4EE;
+  --w-floor-edge: #D6D3CD;
+  --w-slab-l: #FAF8F5;
+  --w-slab-r: #E4DFD6;
+  --w-roof: #F7F4EE;
+  --w-side-l: #EAE5DC;
+  --w-side-r: #D7D0C4;
+  --w-post: #5C646B;
+  --w-glass: rgba(186, 198, 204, 0.30);
+  --w-glass-edge: rgba(92, 100, 107, 0.38);
+  --w-window: #B9C4C9;
+  --w-window-lit: #CED7DB;
+  --w-interior: rgba(250, 248, 245, 0);
+  --w-shadow: rgba(44, 34, 30, 0.14);
+  --w-desk: #C8BFA8;
+  --w-desk-top: #DCD4C3;
+  --w-screen: #5C646B;
+  --w-tree: #7E8E76;
+  --w-tree-2: #96A48E;
+  --w-trunk: #6E523D;
+  --w-box: #B08D57;
+  --w-metal: #5C646B;
+  --w-lamp-glow: rgba(176, 141, 87, 0);
+  --w-label-bg: rgba(250, 248, 245, 0.96);
+  --w-label-text: #2C221E;
+  --w-label-sub: #5C646B;
+  --w-focus: #B08D57;
+  background: #FAF8F5;
 }
 
 /* Movimientos: todos en elementos SIN atributo transform (la posición la pone

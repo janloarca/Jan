@@ -39,7 +39,7 @@ export default function SegmentedTabs({
       role="tablist"
       aria-label={ariaLabel}
       className={`flex items-center gap-0.5 p-1 rounded-[10px] max-w-full overflow-x-auto ${className}`}
-      style={{ backgroundColor: 'var(--bg-tertiary)', ...fade.maskStyle }}
+      style={{ backgroundColor: 'var(--bg-subtle)', ...fade.maskStyle }}
     >
       {tabs.map((tb) => {
         const active = value === tb.key
@@ -53,8 +53,8 @@ export default function SegmentedTabs({
             // min-h-[28px]: ver la nota de SC 2.5.8 arriba.
             className={`${pad} min-h-[28px] text-caption font-medium rounded-md transition-all whitespace-nowrap shrink-0`}
             style={active
-              ? { backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', boxShadow: 'var(--shadow-card)' }
-              : { color: 'var(--text-muted)' }}
+              ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', boxShadow: 'var(--shadow-card)' }
+              : { color: 'var(--text-secondary)' }}
           >
             {tb.label}
           </button>

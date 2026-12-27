@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Pencil, Check, X } from 'lucide-react'
+import { Pencil, Check, X, Lock } from 'lucide-react'
 import BusyLabel from '@/components/ui/BusyLabel'
 import { Shimmer } from '@/components/dashboard/Skeleton'
 import VerifiedBadge from '@/components/friends/VerifiedBadge'
@@ -62,23 +62,14 @@ export default function YourCard({
   const allNull = metrics.every((m) => m.v == null && !m.oob)
 
   return (
-    <div
-      className="card card-hero p-4 sm:p-5 relative overflow-hidden"
-      style={{
-        // Siempre el azul de marca, nunca un color hasheado: tu tarjeta no es
-        // una serie de gráfica. Antes salía del hash del uid, y a quien le
-        // tocaba el rojo (que es el mismo rojo que la app usa para DEUDA) veía
-        // su propia tarjeta teñida como si fuera una pérdida.
-        background: `linear-gradient(135deg, color-mix(in srgb, ${YOU_COLOR} 10%, var(--bg-card)) 0%, var(--bg-card) 60%)`,
-      }}
-    >
+    <div className="card card-hero p-5 relative overflow-hidden">
       <div className="flex items-center gap-3.5">
         <div
-          className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold shrink-0"
+          className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-semibold shrink-0"
           style={{
-            backgroundColor: `color-mix(in srgb, ${YOU_COLOR} 18%, transparent)`,
-            color: YOU_COLOR,
-            boxShadow: `0 0 0 2px ${YOU_COLOR}`,
+            backgroundColor: 'var(--bg-canvas)',
+            color: 'var(--text-primary)',
+            boxShadow: '0 0 0 2px var(--accent-brand)',
           }}
         >
           {initial}
@@ -101,7 +92,7 @@ export default function YourCard({
               disabled={savingName}
               aria-label={t('Guardar nombre', 'Save name')}
               className="shrink-0 p-1.5 rounded-lg disabled:opacity-60"
-              style={{ color: '#fff', backgroundColor: 'var(--accent-blue)' }}
+              style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}
             >
               <BusyLabel busy={savingName} lang={lang}><Check size={16} /></BusyLabel>
             </button>
@@ -152,10 +143,10 @@ export default function YourCard({
         {metrics.map((m) => (
           <div
             key={m.k}
-            className="rounded-lg px-2 py-2 text-center"
-            style={{ backgroundColor: `color-mix(in srgb, ${pctColor(m.v)} 12%, transparent)` }}
+            className="rounded-[10px] px-2 py-2.5 text-center border"
+            style={{ backgroundColor: 'color-mix(in srgb, var(--accent-green) 4%, var(--bg-surface))', borderColor: 'var(--border-hairline)' }}
           >
-            <div className="text-lg font-bold font-mono tabular-nums leading-tight flex items-center justify-center h-[1.4em]" style={{ color: pctColor(m.v) }}>
+            <div className="text-lg font-medium font-mono tabular-nums leading-tight flex items-center justify-center h-[1.4em]" style={{ color: pctColor(m.v) }}>
               {/* Esqueleto con el alto de la cifra que va a reemplazar, para que
                   al llegar el número no salte el layout. Usa el `Shimmer`
                   compartido, el único átomo de carga de la app. */}
@@ -181,14 +172,15 @@ export default function YourCard({
       )}
 
       <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t" style={{ borderColor: 'var(--card-border)' }}>
-        <p className="text-[10px] min-w-0" style={{ color: 'var(--text-muted)' }}>
-          🔒 {t('Solo se comparte tu % y tus símbolos: nunca montos.', 'Only your % and symbols are shared: never amounts.')}
+        <p className="text-[11px] min-w-0 flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+          <Lock size={14} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+          <span>{t('Solo se comparte tu % y tus símbolos: nunca montos.', 'Only your % and symbols are shared: never amounts.')}</span>
         </p>
         <button
           onClick={onUpdate}
           disabled={busy}
-          className="shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg transition-opacity hover:opacity-90 disabled:opacity-50"
-          style={{ color: '#fff', backgroundColor: 'var(--accent-blue)' }}
+          className="shrink-0 px-3.5 py-2 text-xs font-medium rounded-[10px] transition-opacity hover:opacity-90 disabled:opacity-50"
+          style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}
         >
           <BusyLabel busy={busy} lang={lang}>{t('Publicar', 'Publish')}</BusyLabel>
         </button>

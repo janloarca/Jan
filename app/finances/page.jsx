@@ -495,7 +495,7 @@ export default function FinancesPage() {
             <MonthSelector month={month} year={year} onChange={(m, y) => { setMonth(m); setYear(y) }} lang={lang} />
             <button onClick={() => setModal('add')}
               className="px-3 py-1.5 text-xs font-medium rounded-lg transition-opacity hover:opacity-90"
-              style={{ color: '#ffffff', backgroundColor: 'var(--accent-blue)' }}>
+              style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}>
               + {t('Agregar', 'Add')}
             </button>
             <button onClick={() => setModal('import')}
@@ -603,7 +603,7 @@ export default function FinancesPage() {
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button onClick={() => setModal('import')}
                 className="px-3 py-1.5 text-xs font-medium rounded-lg transition-opacity hover:opacity-90"
-                style={{ color: '#ffffff', backgroundColor: 'var(--accent-blue)' }}>
+                style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--text-primary)' }}>
                 {t('Importar estado de cuenta', 'Import statement')}
               </button>
               <button onClick={() => setModal('add')}
@@ -765,7 +765,7 @@ export default function FinancesPage() {
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button onClick={() => setModal('import')}
-                className="px-4 py-2 rounded-lg hover:opacity-90 transition-colors text-sm font-medium" style={{ backgroundColor: 'var(--accent-blue)', color: '#ffffff' }}>
+                className="px-4 py-2 rounded-lg hover:opacity-90 transition-colors text-sm font-medium" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)' }}>
                 {t('Importar Estado de Cuenta', 'Import Bank Statement')}
               </button>
               <button onClick={() => setModal('add')}

@@ -1622,7 +1622,7 @@ export default function DashboardPage() {
               una cuenta con activos antes del primer refresco de precios. */}
           {portfolioItems.length > 0 && <>
           {dataAge === 0 ? (
-            <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: 'var(--accent-blue-soft)' }} />
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--accent-brand)' }} />
           ) : dataAge != null && dataAge >= 14 ? (
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--alert-warn-icon)' }} />
           ) : (
