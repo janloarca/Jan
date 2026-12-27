@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'rea
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useDashboardData } from '@/hooks/useDashboardData'
 import { authFetch, safeJson } from '@/lib/authFetch'
-import { buildPublishStats, publishIdentity, publishDayKey, hasSomethingToPublish, publishBlockedBy, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
+import { buildPublishStats, publishIdentity, publishDayKey, hasSomethingToPublish, publishBlockedBy, shouldPublishToday, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
 import { hasDemoData } from '@/lib/demoData'
 import { toastStyleFor, toastIconFor } from '@/lib/toastStyle'
 import PageShell, { PageTitle } from '@/components/PageShell'
@@ -223,14 +223,29 @@ function FriendsPageInner() {
   }, [t])
 
   const apiRaw = useCallback(async (payload) => {
-    const res = await authFetch('/api/friends', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-    })
+    let res
+    try {
+      res = await authFetch('/api/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
+      })
+    } catch (e) {
+      if (e?.name === 'TimeoutError' || e?.name === 'AbortError') {
+        const err = new Error(t('Amigos tardó demasiado en responder. Intenta de nuevo en unos minutos.', 'Friends took too long to respond. Try again in a few minutes.'))
+        err.code = 'timeout'
+        throw err
+      }
+      throw e
+    }
     const data = await safeJson(res)
     if (!res.ok) {
-      const err = data?.retryable
-        ? new Error(t('Amigos no está disponible por un momento. Intenta de nuevo en unos minutos.', 'Friends is unavailable for a moment. Try again in a few minutes.'))
-        : new Error(errorText(data?.code, data?.error))
+      const err = data?.quotaExceeded
+        ? new Error(t('Amigos no está disponible temporalmente por límite diario del servidor. Intenta de nuevo más tarde.', 'Friends is temporarily unavailable due to a daily server limit. Try again later.'))
+        : data?.retryable
+          ? new Error(t('Amigos no está disponible por un momento. Intenta de nuevo en unos minutos.', 'Friends is unavailable for a moment. Try again in a few minutes.'))
+          : new Error(errorText(data?.code, data?.error))
       err.code = data?.code || null
       throw err
     }
@@ -345,10 +360,15 @@ function FriendsPageInner() {
   }, [doSyncRaw])
 
   const [refreshing, setRefreshing] = useState(false)
+  const [retryingGroups, setRetryingGroups] = useState(false)
   const handleManualRefresh = useCallback(async () => {
     setRefreshing(true)
     try { await doSync(); reloadGlobal() } finally { setRefreshing(false) }
   }, [doSync, reloadGlobal])
+  const handleRetryGroups = useCallback(async () => {
+    setRetryingGroups(true)
+    try { await refresh() } finally { setRetryingGroups(false) }
+  }, [refresh])
 
   // Carga los grupos en cuanto el usuario está listo, sin esperar a que
   // abran las compuertas de publicación: antes `groups` se quedaba en null
@@ -361,6 +381,18 @@ function FriendsPageInner() {
   useEffect(() => {
     if (syncedRef.current) return
     if (!user || dataLoading || friendsDisabled) return
+    // Si ya se publicó recientemente con la versión actual del motor, no hace
+    // falta escribir y re-escanear el ranking en cada visita a /friends (el
+    // botón "Publicar" y jalar-para-refrescar siguen forzando sync manual).
+    if (!shouldPublishToday({
+      lastDay: settings?._lastFriendsPublish,
+      lastAt: settings?._lastFriendsPublishAt,
+      lastVersion: settings?._lastFriendsPublishVersion,
+      minVersion: PUBLISH_SCHEMA_VERSION,
+    })) {
+      syncedRef.current = true
+      return
+    }
     // Esperar a que las compuertas abran SIN disparar el throttle de 60 s:
     // antes se estampaba lastSyncTryRef mientras publishBlocked era true y el
     // auto-sync quedaba bloqueado un minuto entero (dejando el ranking global
@@ -370,7 +402,7 @@ function FriendsPageInner() {
     if (Date.now() - lastSyncTryRef.current < 60000) return
     lastSyncTryRef.current = Date.now()
     doSync({ silent: true }).then((ok) => { if (ok) syncedRef.current = true })
-  }, [user, dataLoading, publishBlocked, friendsDisabled, myStats, enrichedItems, doSync])
+  }, [user, dataLoading, publishBlocked, friendsDisabled, settings?._lastFriendsPublish, settings?._lastFriendsPublishAt, settings?._lastFriendsPublishVersion, myStats, enrichedItems, doSync])
 
   const handleUpdate = useCallback(async () => {
     setBusy(true)
@@ -711,7 +743,7 @@ function FriendsPageInner() {
       {/* Cuatro situaciones, cuatro respuestas. Antes las cuatro compartían un
           "…" suelto o no decían nada. */}
       {loadError && !groups ? (
-        <InlineNotice tone="warn" actionLabel={t('Reintentar', 'Retry')} onAction={handleManualRefresh} busy={refreshing}>
+        <InlineNotice tone="warn" actionLabel={t('Reintentar', 'Retry')} onAction={handleRetryGroups} busy={retryingGroups}>
           {loadError}
         </InlineNotice>
       ) : groups === null ? (

@@ -19,7 +19,7 @@ import { authFetch, safeJson } from '@/lib/authFetch'
 import { dropLedgerSupersededFlows, ledgerKeyOf, isLedgerFlow } from '@/lib/ledgerFlows'
 import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTickIndices } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
-import { chartFlowsForHeaderYtd } from '@/lib/ledgerAnchorYtd'
+import { chartFlowsForHeaderYtd, correctLedgerSnapshots } from '@/lib/ledgerAnchorYtd'
 import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
@@ -835,7 +835,9 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     // siempre. La vista escopada hace lo contrario más abajo (solo
     // BROKER_NAV_SOURCES), donde los docs paralelos son exactamente el NAV
     // real denso que antes se descartaba al importar.
-    const sourceSnaps = shownInst === 'ALL' ? preferFullPortfolioPerDay(snapshots) : snapshots
+    const sourceSnaps = shownInst === 'ALL'
+      ? correctLedgerSnapshots(preferFullPortfolioPerDay(snapshots), ledgerAccounts)
+      : snapshots
     const now = Date.now()
     const bc = baseCurrency || 'USD'
     const convertVal = (s) => {
@@ -999,7 +1001,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     pts = filterValueSpikes(pts)
 
     return pts
-  }, [snapshots, period, convert, baseCurrency, customRange, currentTotal, shownInst, scopedItems, ledgerPoints])
+  }, [snapshots, period, convert, baseCurrency, customRange, currentTotal, shownInst, scopedItems, ledgerPoints, ledgerAccounts])
 
   // "Estimado" is not the same question as "incierto" — the lesson FASE DS
   // already settled for the spreadsheet, now applied to the chart.
