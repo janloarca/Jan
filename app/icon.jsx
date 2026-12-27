@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og'
-import { MARK_VIEWBOX, MARK_SHAPES, MARK_COLORS } from '@/lib/brandMark'
+import { MARK_VIEWBOX, MARK_PATHS, MARK_DOT, MARK_COLORS } from '@/lib/brandMark'
 
 export const runtime = 'edge'
 export const size = { width: 512, height: 512 }
@@ -20,11 +20,11 @@ export default function Icon() {
         }}
       >
         <svg width="340" height="340" viewBox={MARK_VIEWBOX}>
-          <rect {...MARK_SHAPES.topBlock} fill={c.top} />
-          <rect {...MARK_SHAPES.brassPillar} fill={c.brass} />
-          <rect {...MARK_SHAPES.midBlock} fill={c.mid} />
-          <rect {...MARK_SHAPES.baseBlock} fill={c.base} />
-          <circle {...MARK_SHAPES.baseDot} fill={c.dot} />
+          <path d={MARK_PATHS.topBlock} fill={c.top} />
+          <path d={MARK_PATHS.brassPillar} fill={c.brass} />
+          <path d={MARK_PATHS.midBlock} fill={c.mid} />
+          <path d={MARK_PATHS.baseBlock} fill={c.base} />
+          <circle cx={MARK_DOT.cx} cy={MARK_DOT.cy} r={MARK_DOT.r} fill={c.dot} />
         </svg>
       </div>
     ),

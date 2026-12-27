@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MARK_VIEWBOX, MARK_SHAPES, MARK_COLORS } from '@/lib/brandMark'
+import { MARK_VIEWBOX, MARK_PATHS, MARK_DOT, MARK_COLORS } from '@/lib/brandMark'
 
 // El único punto donde se dibuja la marca Chispu ("Bloques de horizonte").
 // variant="full": isotipo + wordmark "chispu" en minúsculas (Plus Jakarta Sans 600).
@@ -55,27 +55,27 @@ export default function Logo({
       style={{ flexShrink: 0 }}
     >
       {variant === 'icon' && <title>chispu</title>}
-      <rect
-        {...MARK_SHAPES.topBlock}
+      <path
+        d={MARK_PATHS.topBlock}
         fill={disabled ? 'var(--text-muted)' : palette.top}
         opacity={disabled ? 0.35 : 1}
       />
-      <rect
-        {...MARK_SHAPES.brassPillar}
+      <path
+        d={MARK_PATHS.brassPillar}
         fill={disabled ? 'var(--text-muted)' : palette.brass}
         opacity={disabled ? 0.55 : 1}
       />
-      <rect
-        {...MARK_SHAPES.midBlock}
+      <path
+        d={MARK_PATHS.midBlock}
         fill={disabled ? 'var(--text-muted)' : palette.mid}
         opacity={disabled ? 0.65 : 1}
       />
-      <rect
-        {...MARK_SHAPES.baseBlock}
+      <path
+        d={MARK_PATHS.baseBlock}
         fill={disabled ? 'var(--text-muted)' : palette.base}
       />
       <circle
-        {...MARK_SHAPES.baseDot}
+        {...MARK_DOT}
         fill={disabled ? 'var(--bg-surface)' : palette.dot}
       />
     </svg>

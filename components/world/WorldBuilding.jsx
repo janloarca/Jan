@@ -81,8 +81,8 @@ function floorScene({ floor, dept, ox, oy, fw, fd, highlighted }) {
     <g key={floor.id}>
       {/* Losa: el canto lleva el color del tipo de esa inversión. */}
       <IsoBox x0={ox} y0={oy} z0={z0} x1={ox + fw} y1={oy + fd} z1={zf} top="var(--w-floor)" left="var(--w-slab-l)" right="var(--w-slab-r)" />
-      <polygon points={poly([[ox, oy + fd, z0 + 0.7], [ox + fw, oy + fd, z0 + 0.7], [ox + fw, oy + fd, z0 + 1.7], [ox, oy + fd, z0 + 1.7]])} style={{ fill: accent }} />
-      <polygon points={poly([[ox + fw, oy, z0 + 0.7], [ox + fw, oy + fd, z0 + 0.7], [ox + fw, oy + fd, z0 + 1.7], [ox + fw, oy, z0 + 1.7]])} style={{ fill: accent, opacity: 0.8 }} />
+      <polygon points={poly([[ox, oy + fd, z0 + 0.7], [ox + fw, oy + fd, z0 + 0.7], [ox + fw, oy + fd, z0 + 1.7], [ox, oy + fd, z0 + 1.7]])} style={{ fill: accent, opacity: 0.72 }} />
+      <polygon points={poly([[ox + fw, oy, z0 + 0.7], [ox + fw, oy + fd, z0 + 0.7], [ox + fw, oy + fd, z0 + 1.7], [ox + fw, oy, z0 + 1.7]])} style={{ fill: accent, opacity: 0.56 }} />
       {/* Piso de la galería, con un baño tenue del color del tipo. */}
       <polygon points={poly([[ox, yi, zf], [xi, yi, zf], [xi, oy, zf], [ox + fw, oy, zf], [ox + fw, oy + fd, zf], [ox, oy + fd, zf]])} style={{ fill: accent, fillOpacity: 0.07 }} />
       <polygon points={poly([[ox, yi, zf], [xi, yi, zf], [xi, oy, zf], [ox + fw, oy, zf], [ox + fw, oy + fd, zf], [ox, oy + fd, zf]])} style={{ fill: 'var(--w-interior)' }} />
@@ -105,8 +105,8 @@ function floorScene({ floor, dept, ox, oy, fw, fd, highlighted }) {
       <polygon points={glassR} style={glassStyle} />
       {TONE_COLOR[tone] && (
         <>
-          <polygon points={glassL} style={{ fill: TONE_COLOR[tone], fillOpacity: tone === 'flat' ? 0.3 : 0.38 }} />
-          <polygon points={glassR} style={{ fill: TONE_COLOR[tone], fillOpacity: tone === 'flat' ? 0.22 : 0.28 }} />
+          <polygon points={glassL} style={{ fill: TONE_COLOR[tone], fillOpacity: tone === 'flat' ? 0.14 : 0.22 }} />
+          <polygon points={glassR} style={{ fill: TONE_COLOR[tone], fillOpacity: tone === 'flat' ? 0.1 : 0.16 }} />
         </>
       )}
       {mullions.map((m, i) => <polyline key={i} points={m} style={{ fill: 'none', stroke: 'var(--w-glass-edge)', strokeWidth: 0.35 }} />)}
@@ -163,9 +163,9 @@ function WorldBuildingImpl({ building, placement, selected, dimmed, highlightFlo
 
       {/* Techo con banda de color y su remate. */}
       <IsoBox x0={ox} y0={oy} z0={top} x1={ox + fw} y1={oy + fd} z1={top + ROOF} top="var(--w-roof)" left="var(--w-side-l)" right="var(--w-side-r)" />
-      <polygon points={poly([[ox, oy + fd, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 0.9], [ox, oy + fd, top + ROOF - 0.9]])} style={{ fill: accent }} />
-      <polygon points={poly([[ox + fw, oy, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 0.9], [ox + fw, oy, top + ROOF - 0.9]])} style={{ fill: accent, opacity: 0.8 }} />
-      <polygon points={poly([[ox + 0.12, oy + 0.12, top + ROOF], [ox + fw - 0.12, oy + 0.12, top + ROOF], [ox + fw - 0.12, oy + fd - 0.12, top + ROOF], [ox + 0.12, oy + fd - 0.12, top + ROOF]])} style={{ fill: 'none', stroke: 'var(--w-floor-edge)', strokeWidth: 0.5 }} />
+      <polygon points={poly([[ox, oy + fd, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 0.9], [ox, oy + fd, top + ROOF - 0.9]])} style={{ fill: accent, opacity: 0.78 }} />
+      <polygon points={poly([[ox + fw, oy, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 2.2], [ox + fw, oy + fd, top + ROOF - 0.9], [ox + fw, oy, top + ROOF - 0.9]])} style={{ fill: accent, opacity: 0.62 }} />
+      <polygon points={poly([[ox + 0.12, oy + 0.12, top + ROOF], [ox + fw - 0.12, oy + 0.12, top + ROOF], [ox + fw - 0.12, oy + fd - 0.12, top + ROOF], [ox + 0.12, oy + fd - 0.12, top + ROOF]])} style={{ fill: 'none', stroke: 'var(--accent-brand)', strokeWidth: 0.75, strokeOpacity: 0.7 }} />
       <Rooftop archetype={building.archetype} ox={ox} oy={oy} fw={fw} fd={fd} z={top + ROOF} />
       <RoofMark mark={markFor(building.archetype, building.variant)} archetype={building.archetype} ox={ox} oy={oy} fw={fw} fd={fd} z={top + ROOF} />
 

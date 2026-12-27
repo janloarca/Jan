@@ -377,64 +377,54 @@ textarea:focus-visible {
   [data-theme="light"] .hover\:text-white:hover { color: var(--text-primary) !important; }
   [data-theme="light"] .hover\:border-slate-500:hover { border-color: rgba(30, 30, 50, 0.25) !important; }
 }
-[data-theme="light"] .focus\:border-blue-500\/50:focus { border-color: rgba(91, 104, 232, 0.5) !important; }
+[data-theme="light"] .focus\:border-blue-500\/50:focus { border-color: var(--accent-brand) !important; }
 
-/* Light mode - badge colors */
-[data-theme="light"] .bg-emerald-500\/10 { background-color: rgba(52, 199, 89, 0.1) !important; }
-[data-theme="light"] .bg-amber-500\/10 { background-color: rgba(255, 149, 0, 0.1) !important; }
-[data-theme="light"] .bg-blue-500\/10 { background-color: rgba(91, 104, 232, 0.1) !important; }
-[data-theme="light"] .bg-red-500\/10 { background-color: rgba(255, 59, 48, 0.1) !important; }
+/* Light mode - matte badge colors */
+[data-theme="light"] .bg-emerald-500\/10 { background-color: #EBF3EE !important; }
+[data-theme="light"] .bg-amber-500\/10 { background-color: #F5EFE2 !important; }
+[data-theme="light"] .bg-blue-500\/10 { background-color: #EFECE6 !important; }
+[data-theme="light"] .bg-red-500\/10 { background-color: #F7EAE8 !important; }
 
-/* Light mode - gradients */
-[data-theme="light"] .from-blue-600\/20 { --tw-gradient-from: rgba(91, 104, 232, 0.1) !important; }
-[data-theme="light"] .to-purple-600\/20 { --tw-gradient-to: rgba(175, 82, 222, 0.1) !important; }
+/* Light mode - neutralize gradients */
+[data-theme="light"] .from-blue-600\/20 { --tw-gradient-from: #EFECE6 !important; }
+[data-theme="light"] .to-purple-600\/20 { --tw-gradient-to: #EFECE6 !important; }
 
-/* Light mode - modal overlay */
+/* Light mode - subtle hairline elevation (no heavy shadows) */
+[data-theme="light"] .shadow-lg,
+[data-theme="light"] .shadow-xl,
 [data-theme="light"] .shadow-2xl { box-shadow: var(--shadow-elevated) !important; }
 
-/* Light mode - charts & accent overrides */
-[data-theme="light"] .text-blue-400 { color: var(--accent-blue-text) !important; }
-[data-theme="light"] .bg-blue-600 { background-color: var(--accent-blue) !important; }
-[data-theme="light"] .border-blue-400\/30 { border-color: rgba(91, 104, 232, 0.3) !important; }
-[data-theme="light"] .bg-blue-400\/10 { background-color: rgba(91, 104, 232, 0.08) !important; }
+/* Light mode - charts & accent overrides (matte editorial) */
+[data-theme="light"] .text-blue-400 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .bg-blue-600 { background-color: var(--text-primary) !important; }
+[data-theme="light"] .border-blue-400\/30 { border-color: var(--border-hairline) !important; }
+[data-theme="light"] .bg-blue-400\/10 { background-color: #EFECE6 !important; }
 [data-theme="light"] .text-\[\#8E8E93\] { color: var(--text-secondary) !important; }
 [data-theme="light"] .text-\[\#636366\] { color: var(--text-muted) !important; }
-/* Estas replican utilidades hover: a mano (Tailwind no puede aplicar /NN a un color
-   que es una variable CSS), asi que la bandera `hoverOnlyWhenSupported` del config NO
-   las alcanza: hay que guardarlas explicitamente o en un telefono se quedan pegadas
-   despues del primer toque, que es justo lo que esa bandera vino a arreglar. */
 @media (hover: hover) and (pointer: fine) {
   [data-theme="light"] .hover\:bg-blue-500:hover { background-color: var(--accent-blue-strong) !important; }
+  [data-theme="light"] .hover\:text-red-400:hover { color: #9E3B33 !important; }
 }
-[data-theme="light"] .focus\:border-blue-500\/50:focus { border-color: rgba(91, 104, 232, 0.5) !important; }
-/* Light mode — accent text colors */
-[data-theme="light"] .text-emerald-400 { color: #059669 !important; }
-[data-theme="light"] .text-emerald-400\/80 { color: rgba(5, 150, 105, 0.85) !important; }
-[data-theme="light"] .text-red-400 { color: #dc2626 !important; }
-[data-theme="light"] .text-amber-300 { color: #d97706 !important; }
-[data-theme="light"] .text-amber-400\/60 { color: rgba(217, 119, 6, 0.75) !important; }
-[data-theme="light"] .text-red-400\/60 { color: rgba(220, 38, 38, 0.75) !important; }
-[data-theme="light"] .text-blue-400\/80 { color: rgba(91, 104, 232, 0.85) !important; }
-[data-theme="light"] .border-blue-500 { border-color: var(--accent-blue) !important; }
-[data-theme="light"] .bg-blue-500\/5 { background-color: rgba(91, 104, 232, 0.05) !important; }
-[data-theme="light"] .border-blue-500\/15 { border-color: rgba(91, 104, 232, 0.15) !important; }
-[data-theme="light"] .border-red-500 { border-color: #dc2626 !important; }
-[data-theme="light"] .border-red-500\/60 { border-color: rgba(220, 38, 38, 0.6) !important; }
-/* Estas replican utilidades hover: a mano (Tailwind no puede aplicar /NN a un color
-   que es una variable CSS), asi que la bandera `hoverOnlyWhenSupported` del config NO
-   las alcanza: hay que guardarlas explicitamente o en un telefono se quedan pegadas
-   despues del primer toque, que es justo lo que esa bandera vino a arreglar. */
-@media (hover: hover) and (pointer: fine) {
-  [data-theme="light"] .hover\:text-red-400:hover { color: #dc2626 !important; }
-}
-[data-theme="light"] .text-cyan-400 { color: #0097A7 !important; }
-[data-theme="light"] .text-amber-400 { color: #d97706 !important; }
-[data-theme="light"] .text-purple-400 { color: #7c3aed !important; }
-[data-theme="light"] .text-emerald-300 { color: #059669 !important; }
-[data-theme="light"] .bg-emerald-500\/40 { background-color: rgba(5, 150, 105, 0.2) !important; }
-[data-theme="light"] .bg-amber-500\/8 { background-color: rgba(217, 119, 6, 0.08) !important; }
-[data-theme="light"] .border-amber-500\/20 { border-color: rgba(217, 119, 6, 0.2) !important; }
-[data-theme="light"] .text-red-500\/60 { color: rgba(220, 38, 38, 0.75) !important; }
+[data-theme="light"] .text-emerald-400 { color: #2D6A4F !important; }
+[data-theme="light"] .text-emerald-400\/80 { color: #2D6A4F !important; }
+[data-theme="light"] .text-red-400 { color: #9E3B33 !important; }
+[data-theme="light"] .text-amber-300 { color: #7A561F !important; }
+[data-theme="light"] .text-amber-400\/60 { color: #7A561F !important; }
+[data-theme="light"] .text-red-400\/60 { color: #9E3B33 !important; }
+[data-theme="light"] .text-blue-400\/80 { color: var(--accent-brand-text) !important; }
+[data-theme="light"] .border-blue-500 { border-color: var(--accent-brand) !important; }
+[data-theme="light"] .bg-blue-500\/5 { background-color: #EFECE6 !important; }
+[data-theme="light"] .border-blue-500\/15 { border-color: var(--border-hairline) !important; }
+[data-theme="light"] .border-red-500 { border-color: #9E3B33 !important; }
+[data-theme="light"] .border-red-500\/60 { border-color: #E5C5C1 !important; }
+[data-theme="light"] .text-cyan-400 { color: #3E6B74 !important; }
+[data-theme="light"] .text-amber-400 { color: #7A561F !important; }
+[data-theme="light"] .text-purple-400 { color: #6D4C7D !important; }
+[data-theme="light"] .text-emerald-300 { color: #2D6A4F !important; }
+[data-theme="light"] .bg-emerald-500\/40 { background-color: #EBF3EE !important; }
+[data-theme="light"] .bg-amber-500\/8 { background-color: #F5EFE2 !important; }
+[data-theme="light"] .border-amber-500\/20 { border-color: #DFCFAF !important; }
+[data-theme="light"] .text-red-500\/60 { color: #9E3B33 !important; }
 
 /* Light mode — semantic & neutral editorial overrides (matte, zero neon) */
 [data-theme="light"] .text-white\/70 { color: rgba(44, 34, 30, 0.72) !important; }

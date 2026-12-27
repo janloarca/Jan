@@ -17,7 +17,7 @@ import { closeLabel } from '@/lib/closeLabel'
 // dinámicos que CLAUDE.md ya documenta), inmunes a cualquier tema.
 const BTN_DARK = { backgroundColor: '#111827', color: '#ffffff', borderColor: '#111827' }
 const BTN_LIGHT = { backgroundColor: '#ffffff', color: '#4b5563', borderColor: '#d1d5db' }
-const BTN_BLUE = { backgroundColor: '#2563eb', color: '#ffffff' }
+const BTN_BLUE = { backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)' }
 
 // FASE HT. El hub único del reporte: vista previa en pantalla (estilo estado
 // de cuenta, FASE FK: tinta negra/gris, sin colores, negativos en paréntesis

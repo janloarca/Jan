@@ -155,10 +155,10 @@ export default function WorldScene({ world, lang, baseCurrency }) {
               tabIndex={-1}
               aria-hidden="true"
               className="absolute px-2 py-1 rounded-lg text-left whitespace-nowrap"
-              style={{ left: `${left}%`, top: `${top}%`, transform: 'translate(-50%, -100%)', background: 'var(--w-label-bg)', boxShadow: '0 1px 4px var(--w-shadow)', maxWidth: 180 }}
+              style={{ left: `${left}%`, top: `${top}%`, transform: 'translate(-50%, -100%)', background: 'var(--w-label-bg)', border: '1px solid var(--border-hairline)', boxShadow: 'var(--shadow-card)', maxWidth: 180 }}
             >
               <span className="block text-micro font-semibold truncate" style={{ color: 'var(--w-label-text)' }}>{b.name || t('Sin institución', 'No institution')}</span>
-              <span className="block text-micro tabular-nums" style={{ color: 'var(--w-label-sub)' }}>
+              <span className="block text-micro font-mono tabular-nums" style={{ color: 'var(--w-label-sub)' }}>
                 {formatCompact(b.value, baseCurrency)} · {(b.share * 100).toFixed(0)}%
                 {b.returnPct != null && <span style={{ color: TONE_COLOR[perfTone(b.returnPct)] || 'var(--w-label-sub)' }}> · {fmtRet(b.returnPct)}</span>}
               </span>
@@ -167,7 +167,7 @@ export default function WorldScene({ world, lang, baseCurrency }) {
         })}
 
         {!focused && floatLabels && smallCount > 0 && (
-          <div className="absolute right-3 bottom-3 px-2 py-1 rounded-lg text-micro" style={{ background: 'var(--w-label-bg)', color: 'var(--w-label-sub)', boxShadow: '0 1px 4px var(--w-shadow)' }}>
+          <div className="absolute right-3 bottom-3 px-2 py-1 rounded-lg text-micro" style={{ background: 'var(--w-label-bg)', color: 'var(--w-label-sub)', border: '1px solid var(--border-hairline)', boxShadow: 'var(--shadow-card)' }}>
             {t(`+${smallCount} más pequeños: toca o usa Tab para explorar los edificios`, `+${smallCount} smaller: tap or press Tab to explore the buildings`)}
           </div>
         )}
@@ -175,7 +175,7 @@ export default function WorldScene({ world, lang, baseCurrency }) {
         {focused && (
           <button onClick={close}
             className="absolute left-3 top-3 px-3 py-1.5 rounded-lg text-caption font-medium"
-            style={{ background: 'var(--w-label-bg)', color: 'var(--w-label-text)', boxShadow: '0 1px 4px var(--w-shadow)' }}>
+            style={{ background: 'var(--w-label-bg)', color: 'var(--w-label-text)', border: '1px solid var(--border-hairline)', boxShadow: 'var(--shadow-card)' }}>
             {t('Ver toda la ciudad', 'Back to the city')}
           </button>
         )}
@@ -205,7 +205,7 @@ export default function WorldScene({ world, lang, baseCurrency }) {
               <span className="w-2 h-2 mt-1.5 rounded-full shrink-0" style={{ background: accentOf(b.archetype) }} aria-hidden="true" />
               <span className="min-w-0">
                 <span className="block text-caption font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{b.name || t('Sin institución', 'No institution')}</span>
-                <span className="block text-micro tabular-nums" style={{ color: 'var(--text-muted)' }}>{formatCompact(b.value, baseCurrency)} · {(b.share * 100).toFixed(0)}%{b.returnPct != null ? ` · ${fmtRet(b.returnPct)}` : ''}</span>
+                <span className="block text-micro font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>{formatCompact(b.value, baseCurrency)} · {(b.share * 100).toFixed(0)}%{b.returnPct != null && <span style={{ color: TONE_COLOR[perfTone(b.returnPct)] || 'var(--text-muted)' }}> · {fmtRet(b.returnPct)}</span>}</span>
               </span>
             </button>
           ))}

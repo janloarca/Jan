@@ -236,7 +236,7 @@ export default function PatrimonioSpreadsheet({ items, lang, onEditItem, onUpdat
 
       {/* Info box */}
       <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--alert-info-bg)', border: '1px solid var(--alert-info-border)' }}>
-        <p className="text-xs text-blue-600">
+        <p className="text-xs" style={{ color: 'var(--accent-brand-text)' }}>
           {t('Los valores se pueden actualizar haciendo clic en el monto. Para bienes raíces y vehículos, te recomendamos actualizar el valor de mercado periódicamente.',
              'Values can be updated by clicking the amount. For real estate and vehicles, we recommend updating the market value periodically.')}
         </p>
@@ -322,7 +322,7 @@ export default function PatrimonioSpreadsheet({ items, lang, onEditItem, onUpdat
                                 onChange={e => setEditDraft(e.target.value)}
                                 onBlur={() => commitEditValue(item)}
                                 onKeyDown={e => { if (e.key === 'Enter') commitEditValue(item); if (e.key === 'Escape') setEditingValue(null) }}
-                                className="w-28 border-2 border-blue-400 rounded px-2 py-1 text-sm text-right font-mono focus:outline-none"
+                                className="w-28 border rounded px-2 py-1 text-sm text-right font-mono focus:outline-none" style={{ borderColor: 'var(--accent-brand)' }}
                                 style={{ backgroundColor: 'var(--input-bg, #2C2C2E)', color: 'var(--text-primary)' }}
                               />
                             </div>

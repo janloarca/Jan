@@ -71,7 +71,7 @@ const CATEGORY_ACCENT = {
   alternatives: '#a78bfa',
   bonds: 'var(--alert-warn-icon)',
   realestate: 'var(--accent-green)',
-  receivables: '#06b6d4',
+  receivables: '#3E6B74',
   debts: 'var(--text-negative)',
   other: '#64748b',
 }
@@ -212,7 +212,7 @@ const EditableCell = memo(function EditableCell({ displayValue, editValue, onSav
     // solid background instead of bleeding transparently into neighbor cells.
     return (
       <div className="relative" style={{ minHeight: '2rem' }}>
-        <div className="absolute right-0 top-0 z-30 min-w-[190px] bg-theme-card border-2 border-blue-400 rounded-lg shadow-lg p-2">
+        <div className="absolute right-0 top-0 z-30 min-w-[190px] bg-theme-card border rounded-lg p-2" style={{ borderColor: 'var(--accent-brand)', boxShadow: 'var(--shadow-elevated)' }}>
           {editLabel && <p className="text-xs text-right mb-1 font-medium" style={{ color: 'var(--accent-blue-text)' }}>{editLabel}</p>}
           <div className="flex items-center gap-1">
             {currency && <span className="text-xs font-semibold shrink-0" style={{ color: 'var(--accent-blue-text)' }}>{currency}</span>}
@@ -220,7 +220,7 @@ const EditableCell = memo(function EditableCell({ displayValue, editValue, onSav
               onChange={e => setDraft(e.target.value)}
               onBlur={commit}
               onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') cancel() }}
-              className="w-full bg-theme-input border border-blue-300 rounded px-2 py-1.5 text-sm text-right font-mono focus:outline-none focus:ring-2 focus:ring-blue-300" style={{ color: 'var(--text-primary)' }} />
+              className="w-full bg-theme-input border rounded px-2 py-1.5 text-sm text-right font-mono focus:outline-none" style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-primary)' }} />
           </div>
           {livePreview && isFinite(draftNum) && (
             <p className="text-xs text-right mt-1" style={{ color: 'var(--accent-blue-soft)' }}>{livePreview(draftNum)}</p>
@@ -1790,8 +1790,8 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
               </BusyLabel>
             </button>}
             <button onClick={() => setShowDiag((v) => !v)}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-[var(--card-border)] bg-theme-tertiary hover:brightness-110 transition-[filter]"
-              style={{ color: showDiag ? 'var(--accent-blue-text)' : 'var(--text-muted)' }}
+              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors"
+              style={{ color: showDiag ? 'var(--accent-brand-text)' : 'var(--text-primary)' }}
               title={t('Ver qué hay guardado en cada cuenta de saldo',
                        'See what is actually stored in each balance account')}>
               {t('Diagnóstico', 'Diagnostic')}
@@ -2526,7 +2526,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                           <tr className="border-t border-[var(--border-subtle)] cursor-pointer hover:bg-[var(--bg-card-hover)] transition-colors" style={{ backgroundColor: 'var(--bg-secondary)' }}
                             {...pressable(() => setShowClosed(p => ({ ...p, [instKey]: !p[instKey] })), { role: null, expanded: closedOpen })}
                             data-closed-toggle={instKey}>
-                            <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-10`} style={{ backgroundColor: 'var(--bg-secondary)' }}>
+                            <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-20`} style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }}>
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="text-xs w-3 shrink-0" style={{ color: 'var(--text-muted)' }}>{closedOpen ? 'v' : '>'}</span>
                                 <span className="text-sm italic truncate" style={{ color: 'var(--text-muted)' }}>
@@ -2551,7 +2551,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                           </tr>
                           {closedOpen && closedRows.map(cr => (
                             <tr key={cr.key} className="border-t border-[var(--border-subtle)]" style={{ backgroundColor: 'var(--bg-secondary)' }} data-closed-row={cr.symbol}>
-                              <td className={`py-2 ${showInst ? 'pl-16' : 'pl-12'} pr-2 sticky left-0 z-10`} style={{ backgroundColor: 'var(--bg-secondary)' }}>
+                              <td className={`py-2 ${showInst ? 'pl-16' : 'pl-12'} pr-2 sticky left-0 z-20`} style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }}>
                                 <div className="flex items-center gap-2 min-w-0">
                                   <span className="text-sm truncate" style={{ color: 'var(--text-secondary)' }}>{cr.symbol}</span>
                                   <span className="text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>{t('vendida', 'sold')}</span>
@@ -2584,7 +2584,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                           each item's own real, live value above. */}
                       {(!showInst || !isInstCollapsed) && hasIbkrUnknown && (
                         <tr className="border-t border-[var(--border-subtle)]" style={{ backgroundColor: 'var(--bg-secondary)' }}>
-                          <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-10`} style={{ backgroundColor: 'var(--bg-secondary)' }}>
+                          <td className={`py-2.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 z-20`} style={{ backgroundColor: 'var(--bg-surface)', borderRight: '1px solid var(--border-hairline)' }}>
                             <span className="text-sm italic" style={{ color: 'var(--text-muted)' }}>
                               {t('Posiciones no identificadas', 'Unidentified positions')}
                             </span>
