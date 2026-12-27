@@ -17,7 +17,7 @@ function isValidJwtFormat(token) {
 export function middleware(request) {
   const { pathname } = request.nextUrl
 
-  if (pathname.startsWith('/dashboard') || pathname.startsWith('/finances') || pathname.startsWith('/spreadsheet')) {
+  if (pathname.startsWith('/dashboard') || pathname.startsWith('/finances') || pathname.startsWith('/spreadsheet') || pathname.startsWith('/uso')) {
     const authCookie = request.cookies.get('__session')
 
     if (!authCookie || !isValidJwtFormat(authCookie.value)) {
@@ -31,5 +31,5 @@ export function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/finances/:path*', '/spreadsheet/:path*'],
+  matcher: ['/dashboard/:path*', '/finances/:path*', '/spreadsheet/:path*', '/uso/:path*', '/uso'],
 }

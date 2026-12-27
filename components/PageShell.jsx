@@ -1,7 +1,9 @@
 'use client'
 
 import { useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { defaultFeatureForPath } from '@/lib/usageCatalog'
+import { useUsageSession } from '@/hooks/useUsageOverlay'
 import Header from '@/components/dashboard/Header'
 import MobileNav from '@/components/dashboard/MobileNav'
 
@@ -57,7 +59,9 @@ export default function PageShell({
   headerProps = {},
 }) {
   const router = useRouter()
+  const pathname = usePathname()
   const t = useCallback((es, en) => (lang === 'es' ? es : en), [lang])
+  useUsageSession({ demo: demoActive, optOut: settings?.usageOptOut === true })
   const go = useCallback(() => router.push('/dashboard'), [router])
 
   const handleSignOut = useCallback(async () => {
@@ -83,7 +87,7 @@ export default function PageShell({
         pricesLoading={false}
         {...headerProps}
       />
-      <main id="main-content"
+      <main id="main-content" data-usage={defaultFeatureForPath(pathname) || undefined}
         className={`${WIDTHS[width] || WIDTHS.narrow} mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 ${mainClassName}`}>
         {demoActive && (
           <div className="flex items-center justify-between gap-2 px-4 py-2 rounded-xl text-xs"

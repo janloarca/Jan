@@ -145,6 +145,7 @@ import { computePeriodicReturns } from '@/components/dashboard/analytics'
 import { useInstitutional } from '@/hooks/useInstitutional'
 import { dropLedgerSupersededFlows, ledgerItemIds } from '@/lib/ledgerFlows'
 import { useAdvisorSummaryPublisher } from '@/hooks/useAdvisorSummary'
+import { useUsageOverlay, useUsageSession } from '@/hooks/useUsageOverlay'
 
 // Sits in the dashboard's composition grid as Asset Allocation's sibling, so it
 // wears the same card: same shell, same header shape, same segmented control.
@@ -862,6 +863,34 @@ export default function DashboardPage() {
   }, [dataLoading, transactions, items, deleteTransaction, deleteItem, updateItem, lang, showToast])
 
   const isDemoMode = useMemo(() => items.some(isDemoItem), [items])
+  useUsageSession({ demo: isDemoMode, optOut: settings?.usageOptOut === true })
+  const usageOverlay = chatOpen ? 'networth.chat'
+    : showOnboarding ? 'networth.onboarding'
+    : showGuided ? 'networth.guided-setup'
+    : cmdPaletteOpen ? 'networth.search'
+    : detailItem ? 'networth.asset-detail'
+    : editItem ? 'networth.edit-asset'
+    : sellItem ? 'networth.sell'
+    : showReview ? 'networth.review'
+    : showEnrich ? 'networth.enrich'
+    : modal === 'account' ? 'networth.add-asset'
+    : modal === 'quickAdd' ? 'networth.quick-add'
+    : modal === 'import' ? 'networth.import'
+    : modal === 'transfer' ? 'networth.transfer'
+    : modal === 'sellPicker' ? 'networth.sell'
+    : modal === 'cashflow' ? 'networth.cashflow'
+    : modal === 'settings' ? 'networth.settings'
+    : modal === 'print' ? 'networth.print'
+    : modal === 'priceAlerts' ? 'networth.price-alerts'
+    : modal === 'connections' ? 'networth.connections'
+    : (modal === 'ibkr' || modal === 'blockchain' || modal === 'ledger') ? 'networth.broker-sync'
+    : modal === 'calibrate' ? 'networth.calibrate'
+    : modal === 'liquidYield' ? 'networth.liquid-yield'
+    : modal === 'quarterly' ? 'networth.quarterly'
+    : modal === 'optimize' ? 'networth.optimize'
+    : ytdBreakdownOpen ? 'networth.ytd-breakdown'
+    : null
+  useUsageOverlay(usageOverlay, !!usageOverlay)
   const handleClearDemo = useCallback(async () => {
     await deleteDemoData()
     showToast(lang === 'es' ? 'Datos de ejemplo eliminados' : 'Sample data removed')
@@ -1692,6 +1721,7 @@ export default function DashboardPage() {
         )}
 
         {portfolioItems.length === 0 && !dataLoading && !loadError && (
+          <div data-usage="networth.welcome">
           <WelcomeScreen
             picked={firstRunPicked}
             onToggle={handleFirstRunToggle}
@@ -1717,6 +1747,7 @@ export default function DashboardPage() {
             ownerName={profile?.name || user?.displayName || ''}
             lang={lang}
           />
+          </div>
         )}
 
         {/* ═══ RESUMEN ═══ */}
@@ -1729,7 +1760,7 @@ export default function DashboardPage() {
             la card que tiene su CTA, y la gráfica después. Cero cambio de
             cálculo: las mismas props, los mismos componentes. */}
         <div className="stagger-1 grid grid-cols-1 gap-4 sm:gap-6">
-          <CardBoundary id="OL-01">
+          <CardBoundary id="OL-01" data-usage="networth.hero">
             {/* Mientras llegan precios, tasas o el ancla del año, las cifras son
                 parciales (patrimonio y YTD absurdos por unos segundos): se
                 muestra el esqueleto en vez de un número que no es el final. */}
@@ -1783,10 +1814,11 @@ export default function DashboardPage() {
 
           {QUICK_ACTIONS_CARD_ENABLED && <CardBoundary id="ACT-01-M" className="lg:hidden">{quickActions}</CardBoundary>}
 
-          <CardBoundary id="OR-01"><PortfolioGrowthChart ytdStartTs={scopedView ? null : ytdStartTs} ytdStartValue={scopedView ? null : ytdStartValue} returnYTD={scopedView ? null : returnYTD} returnMTD={scopedView ? null : returnMTD} items={portfolioItems} lots={lots} snapshots={chartSnapshots} transactions={viewTransactions} lang={lang} convert={convert} baseCurrency={baseCurrency} onSaveSnapshot={saveSnapshot} ibkrSyncSummary={ibkrSyncSummary} onImportBroker={handleOpenImport} repairItems={enrichedItems} repairSnapshots={snapshots} onMigrateNav={migrateMisplacedNav} dayChange={dailyChange} ledgerAccounts={settings?.ledgerAccounts || null} /></CardBoundary>
+          <CardBoundary id="OR-01" data-usage="networth.chart"><PortfolioGrowthChart ytdStartTs={scopedView ? null : ytdStartTs} ytdStartValue={scopedView ? null : ytdStartValue} returnYTD={scopedView ? null : returnYTD} returnMTD={scopedView ? null : returnMTD} items={portfolioItems} lots={lots} snapshots={chartSnapshots} transactions={viewTransactions} lang={lang} convert={convert} baseCurrency={baseCurrency} onSaveSnapshot={saveSnapshot} ibkrSyncSummary={ibkrSyncSummary} onImportBroker={handleOpenImport} repairItems={enrichedItems} repairSnapshots={snapshots} onMigrateNav={migrateMisplacedNav} dayChange={dailyChange} ledgerAccounts={settings?.ledgerAccounts || null} /></CardBoundary>
         </div>
         </ErrorBoundary>
 
+        <div data-usage="networth.month-end">
         <MonthEndCheckin
           settings={settings} saveSettings={saveSettings}
           hasItems={portfolioItems.length > 0}
@@ -1795,6 +1827,7 @@ export default function DashboardPage() {
           onAddManual={handleOpenAccount}
           lang={lang}
         />
+        </div>
 
         {/* Ad slot — first seam below the hero, visible without scrolling.
             Renders nothing until NEXT_PUBLIC_ADSENSE_SLOT_FOOTER is set. */}
@@ -1811,7 +1844,7 @@ export default function DashboardPage() {
           const hasHigh = dataCompleteness.findings.some((f) => f.severity === 'high')
           const showFx = showsRateTable(portfolioItems)
           const suggestionsCard = (
-            <CardBoundary id="SUGG-01">
+            <CardBoundary id="SUGG-01" data-usage="networth.suggestions">
               <ChispuSuggestions
                 onDismissed={handleSuggestionDismissed}
                 findings={suggestionFindings}
@@ -1907,21 +1940,21 @@ export default function DashboardPage() {
         {/* ═══ INGRESOS & COSTOS ═══ — both are "what your money did to you this
             year" (money it made / money it cost), so they read as one section
             instead of Costs sitting as an unrelated card right below it. */}
-        <div className="stagger-4"><SectionCollapse title={lang === 'es' ? 'Ingresos & Costos' : 'Income & Costs'} id="income">
+        <div className="stagger-4"><SectionCollapse title={lang === 'es' ? 'Ingresos & Costos' : 'Income & Costs'} id="income" usage="networth.income">
           <ErrorBoundary lang={lang}>
-            <CardBoundary id="IG-01"><DividendIncome transactions={transactions} items={portfolioItems} convert={convert} baseCurrency={baseCurrency} lang={lang} totalAssets={totalAssets} /></CardBoundary>
-            <CardBoundary id="COST-01"><CostsCard transactions={transactions} items={portfolioItems} convert={convert} baseCurrency={baseCurrency} lang={lang} /></CardBoundary>
+            <CardBoundary id="IG-01" data-usage="networth.income"><DividendIncome transactions={transactions} items={portfolioItems} convert={convert} baseCurrency={baseCurrency} lang={lang} totalAssets={totalAssets} /></CardBoundary>
+            <CardBoundary id="COST-01" data-usage="networth.costs"><CostsCard transactions={transactions} items={portfolioItems} convert={convert} baseCurrency={baseCurrency} lang={lang} /></CardBoundary>
           </ErrorBoundary>
         </SectionCollapse></div>
 
-        <div className="stagger-5"><SectionCollapse title={lang === 'es' ? 'Auditoría de lotes' : 'Lots audit'} id="lots-audit" defaultOpen={false}>
+        <div className="stagger-5"><SectionCollapse title={lang === 'es' ? 'Auditoría de lotes' : 'Lots audit'} id="lots-audit" defaultOpen={false} usage="networth.lots-audit">
           <ErrorBoundary lang={lang}>
             <CardBoundary id="LOT-01"><LotsAudit items={items} lots={lots} lang={lang} onFixLot={updateLot} /></CardBoundary>
           </ErrorBoundary>
         </SectionCollapse></div>
 
         {/* ═══ ACTIVIDAD RECIENTE ═══ */}
-        <div className="stagger-5"><SectionCollapse title={lang === 'es' ? 'Actividad Reciente' : 'Recent Activity'} id="activity" defaultOpen={false}>
+        <div className="stagger-5"><SectionCollapse title={lang === 'es' ? 'Actividad Reciente' : 'Recent Activity'} id="activity" defaultOpen={false} usage="networth.activity">
           <ErrorBoundary lang={lang}>
             {/* Gross money in vs out — one compact strip (three separate airy cards
                 wasted a whole row of vertical space on tablets) */}
@@ -1949,11 +1982,11 @@ export default function DashboardPage() {
         </SectionCollapse></div>
 
         {/* ═══ METAS ═══ */}
-        <div className="stagger-6"><SectionCollapse title={lang === 'es' ? 'Metas' : 'Goals'} id="goals" defaultOpen={!!(goals?.incomeGoal || goals?.portfolioGoal)}>
+        <div className="stagger-6"><SectionCollapse title={lang === 'es' ? 'Metas' : 'Goals'} id="goals" defaultOpen={!!(goals?.incomeGoal || goals?.portfolioGoal)} usage="networth.goals">
           <ErrorBoundary lang={lang}>
-            <CardBoundary id="GO-01"><GoalTracker netWorth={netWorth} totalAssets={totalAssets} investableAssets={investableAssets} annualDividends={annualDividends} estimatedAnnualIncome={estimatedAnnualIncome} goals={goals} onSaveGoals={saveGoals} volatility={riskMetrics?.volatility} lang={lang} convert={convert} baseCurrency={baseCurrency} transactions={transactions} items={items} /></CardBoundary>
+            <CardBoundary id="GO-01" data-usage="networth.goals"><GoalTracker netWorth={netWorth} totalAssets={totalAssets} investableAssets={investableAssets} annualDividends={annualDividends} estimatedAnnualIncome={estimatedAnnualIncome} goals={goals} onSaveGoals={saveGoals} volatility={riskMetrics?.volatility} lang={lang} convert={convert} baseCurrency={baseCurrency} transactions={transactions} items={items} /></CardBoundary>
             {!settings?.hideRebalanceSuggestions && (
-              <CardBoundary id="IG-10"><RebalanceSuggestions items={portfolioItems} lots={lots} netWorth={netWorth} goals={goals} onSaveGoals={saveGoals} lang={lang} onDismiss={() => saveSettings({ hideRebalanceSuggestions: true })} /></CardBoundary>
+              <CardBoundary id="IG-10" data-usage="networth.rebalance"><RebalanceSuggestions items={portfolioItems} lots={lots} netWorth={netWorth} goals={goals} onSaveGoals={saveGoals} lang={lang} onDismiss={() => saveSettings({ hideRebalanceSuggestions: true })} /></CardBoundary>
             )}
           </ErrorBoundary>
         {/* La sección "Análisis" que vivía aquí abajo se movió arriba, a la
@@ -1965,9 +1998,9 @@ export default function DashboardPage() {
             ADELANTE. Va al final a propósito: todo lo de arriba mide lo que
             pasó, y esto es un supuesto. El comparador de inversiones se suma
             acá arriba. */}
-        <div className="stagger-6"><SectionCollapse title={lang === 'es' ? 'Proyecciones' : 'Projections'} id="projections" defaultOpen={false}>
+        <div className="stagger-6"><SectionCollapse title={lang === 'es' ? 'Proyecciones' : 'Projections'} id="projections" defaultOpen={false} usage="networth.projections">
           <ErrorBoundary lang={lang}>
-            <CardBoundary id="PROJ-01">
+            <CardBoundary id="PROJ-01" data-usage="networth.comparator">
               <InvestmentComparator
                 scenarios={settings?.investmentScenarios}
                 onSave={(list) => saveSettings({ ...settings, investmentScenarios: list })}
@@ -1976,7 +2009,7 @@ export default function DashboardPage() {
                 lang={lang}
               />
             </CardBoundary>
-            <CardBoundary id="PROJ-02">
+            <CardBoundary id="PROJ-02" data-usage="networth.projections">
               <WealthProjectionCard
                 netWorth={netWorth}
                 plan={incomePlan}
@@ -1998,7 +2031,7 @@ export default function DashboardPage() {
 
         <InstallPrompt lang={lang} />
 
-        <div className="flex items-center justify-center gap-3 pt-4 pb-8">
+        <div className="flex items-center justify-center gap-3 pt-4 pb-8" data-usage="networth.report">
           {/* Una sola entrada (FASE HT): el modal trae período, vista previa,
               Imprimir y Descargar PDF, todos sobre los mismos datos. */}
           <button onClick={handleOpenPrint}
