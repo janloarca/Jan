@@ -372,6 +372,7 @@ export async function GET(request) {
         audience: 'share',
         clientLabel: tokenData.label || null,
         advisor: ctx.advisor,
+        ledgerAccounts: ctx.ledgerAccounts,
       })
       return new NextResponse(buffer, {
         headers: {
@@ -396,6 +397,7 @@ export async function GET(request) {
       lang: 'en',
       period: 'ytd',
       topN: 12,
+      ledgerAccounts: ctx.ledgerAccounts,
     })
 
     const payload = buildSharePayload(report, {
