@@ -4,7 +4,7 @@
 // tablero, y solo por toque.
 //
 // TODO lo que dibuja sale de piezas que ya existen: la geometría del anillo de
-// `lib/brandRing.js`, el rayo de `lib/brandBolt.js`, el keyframe `chispuSweep`
+// `lib/brandRing.js`, el isotipo de `lib/brandMark.js`, el keyframe `chispuSweep`
 // de globals.css y las bandas de color de ChispudoRefreshButton. No define
 // ningún color, radio ni animación propios: si el anillo del header cambia,
 // este cambia con él.
@@ -27,7 +27,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Check } from 'lucide-react'
-import { BOLT_PATH, BOLT_VIEWBOX, boltStrokeWidth } from '@/lib/brandBolt'
+import BrandMarkGlyph from '@/components/ui/BrandMarkGlyph'
 import { RING_VIEWBOX, RING_CX, RING_CY, RING_R, sweepDash, progressDashOffset } from '@/lib/brandRing'
 import { progressColor } from '@/components/ui/ChispudoRefreshButton'
 import {
@@ -323,19 +323,11 @@ export default function PullToRefresh({
           {done ? (
             <Check size={BOLT} strokeWidth={2.5} style={{ color: 'var(--accent-green)' }} />
           ) : (
-            <svg width={BOLT} height={BOLT} viewBox={BOLT_VIEWBOX} aria-hidden="true"
-              className="chispu-ptr-bolt"
+            <BrandMarkGlyph size={BOLT} className="chispu-ptr-bolt"
               style={{
-                // El rayo se endereza conforme el tirón avanza: a mitad de
-                // camino está inclinado, y queda derecho justo cuando ya se
-                // puede soltar. Es la misma información que el arco, en un
-                // canal que se percibe sin leer.
-                transform: `rotate(${(1 - pullProgress(pull)) * -35}deg)`,
+                transform: `rotate(${(1 - pullProgress(pull)) * -12}deg)`,
                 transition: 'transform 120ms linear',
-              }}>
-              <path d={BOLT_PATH} fill={ringColor} stroke={ringColor}
-                strokeWidth={boltStrokeWidth(BOLT)} strokeLinejoin="round" strokeLinecap="round" />
-            </svg>
+              }} />
           )}
         </span>
       </span>

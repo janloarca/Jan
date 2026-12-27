@@ -127,8 +127,12 @@ export default function NotificationCenter({ items, transactions, lang, settings
         id: `div-recent-${latestDiv}`,
         type: 'positive',
         icon: 'coins',
-        textEs: `${recentDivs.length} dividendo(s) recibido(s) esta semana: ${shown}`,
-        textEn: `${recentDivs.length} dividend(s) received this week: ${shown}`,
+        textEs: recentDivs.length === 1
+          ? `1 dividendo recibido esta semana: ${shown}`
+          : `${recentDivs.length} dividendos recibidos esta semana: ${shown}`,
+        textEn: recentDivs.length === 1
+          ? `1 dividend received this week: ${shown}`
+          : `${recentDivs.length} dividends received this week: ${shown}`,
       })
     }
 

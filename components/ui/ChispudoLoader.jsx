@@ -43,7 +43,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, CircleAlert, WifiOff } from 'lucide-react'
-import { BOLT_PATH, BOLT_VIEWBOX, boltStrokeWidth } from '@/lib/brandBolt'
+import BrandMarkGlyph from '@/components/ui/BrandMarkGlyph'
 import { RING_R as R, RING_C as C, sweepDash, progressDashOffset } from '@/lib/brandRing'
 
 const SIZES = { small: 28, medium: 48, large: 88 }
@@ -280,18 +280,13 @@ export default function ChispudoLoader({
           {pct}%
         </span>
       ) : (
-        <svg width={boltSize} height={boltSize} viewBox={BOLT_VIEWBOX} aria-hidden="true" className="chispu-loader-anim"
+        <BrandMarkGlyph size={boltSize} className="chispu-loader-anim"
           style={{
             animation: 'chispuLoaderPulse 1.3s ease-in-out infinite',
-            // Only on the splash: at inline sizes a glow this size relative to
-            // the mark just muddies its edges.
             filter: isFullscreen
-              ? `drop-shadow(0 0 ${Math.round(boltSize * 0.3)}px color-mix(in srgb, var(--accent-blue) 42%, transparent))`
+              ? `drop-shadow(0 0 ${Math.round(boltSize * 0.3)}px color-mix(in srgb, var(--accent-brand) 42%, transparent))`
               : undefined,
-          }}>
-          <path d={BOLT_PATH} fill="var(--accent-blue)" stroke="var(--accent-blue)"
-            strokeWidth={boltStrokeWidth(boltSize)} strokeLinejoin="round" strokeLinecap="round" />
-        </svg>
+          }} />
       )}
     </span>
   )

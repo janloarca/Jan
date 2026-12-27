@@ -2487,7 +2487,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                               <td className={`py-0.5 ${showInst ? 'pl-12' : 'pl-8'} pr-2 sticky left-0 bg-theme-tertiary z-10`} colSpan={2 + (showOriginal ? 1 : 0) + months.length}>
                                 <div className="flex items-center gap-3 text-xs flex-wrap" style={{ color: 'var(--text-muted)' }}>
                                   {item._liveCardAdded > 0 && (
-                                    <span>{t(`incluye ${fmtD(item._liveCardAdded)} en ${item._liveCardCount} compra(s) desde el corte${item.balanceAsOf ? ` del ${formatDate(item.balanceAsOf)}` : ''}`, `includes ${fmtD(item._liveCardAdded)} from ${item._liveCardCount} purchase(s) since the ${item.balanceAsOf ? formatDate(item.balanceAsOf) : ''} cut`)}</span>
+                                    <span>{t(`incluye ${fmtD(item._liveCardAdded)} en ${item._liveCardCount} ${item._liveCardCount === 1 ? 'compra' : 'compras'} desde el corte${item.balanceAsOf ? ` del ${formatDate(item.balanceAsOf)}` : ''}`, `includes ${fmtD(item._liveCardAdded)} from ${item._liveCardCount} ${item._liveCardCount === 1 ? 'purchase' : 'purchases'} since the ${item.balanceAsOf ? formatDate(item.balanceAsOf) : ''} cut`)}</span>
                                   )}
                                   {item.debtTerm && <span>{debtTermLabel(item.debtTerm, lang)}</span>}
                                   {item.interestRate > 0 && <span>{item.interestRate}% {item.ratePeriod === 'monthly' ? t('mensual', 'monthly') : t('anual', 'yearly')}</span>}

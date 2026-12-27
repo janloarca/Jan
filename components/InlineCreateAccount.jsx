@@ -149,7 +149,7 @@ export default function InlineCreateAccount({ onCreate, onCancel, onCreated, lan
         </button>
         <button type="button" onClick={submit} disabled={busy}
           className="flex-1 py-1.5 text-xs rounded-lg font-medium text-white disabled:opacity-50"
-          style={{ backgroundColor: 'var(--accent-blue-strong, #2563eb)' }}>
+          style={{ backgroundColor: 'var(--accent-blue-strong, #1F1916)' }}>
           {<BusyLabel busy={busy} lang={lang}>{t('Crear y usar', 'Create & use')}</BusyLabel>}
         </button>
       </div>

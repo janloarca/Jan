@@ -63,8 +63,8 @@ export default class RootErrorBoundary extends Component {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: 'var(--bg-primary, #0A0A12)',
-          color: 'var(--text-primary, #fff)',
+          backgroundColor: 'var(--bg-primary, #EFECE6)',
+          color: 'var(--text-primary, #2C221E)',
           fontFamily: 'Inter, system-ui, sans-serif',
           padding: '2rem',
         }}>
@@ -72,11 +72,11 @@ export default class RootErrorBoundary extends Component {
             textAlign: 'center',
             maxWidth: '440px',
             width: '100%',
-            background: 'var(--bg-card, rgba(25,25,40,0.6))',
-            border: 'var(--glass-border, 1px solid rgba(255,255,255,0.08))',
+            background: 'var(--bg-card, #FAF8F5)',
+            border: 'var(--glass-border, 1px solid #D6D3CD)',
             borderRadius: '20px',
             padding: '2.5rem 1.75rem',
-            boxShadow: 'var(--shadow-elevated, 0 8px 32px rgba(0,0,0,0.35))',
+            boxShadow: 'var(--shadow-elevated, 0 8px 24px rgba(0,0,0,0.10))',
           }}>
             <div style={{
               width: '56px', height: '56px', borderRadius: '16px',
@@ -90,21 +90,21 @@ export default class RootErrorBoundary extends Component {
             </h1>
             {/* Lo primero, y no es cortesía: en una app de dinero una pantalla
                 de error sin esta frase asusta más de lo que informa. */}
-            <p style={{ color: 'var(--text-secondary, rgba(235,235,245,0.6))', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
+            <p style={{ color: 'var(--text-secondary, #5C646B)', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
               Tus datos están a salvo. Vuelve a intentar, y si sigue pasando mándanos el detalle de abajo.
             </p>
             <button
               onClick={() => window.location.reload()}
               style={{
                 padding: '0.625rem 1.5rem',
-                backgroundColor: 'var(--accent-blue, #2563EB)',
-                color: '#fff',
+                backgroundColor: 'var(--accent-blue, #111827)',
+                color: '#ffffff',
                 border: 'none',
                 borderRadius: '12px',
                 fontSize: '0.875rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(37,99,235,0.25)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
               }}
             >
               Recargar
@@ -114,10 +114,10 @@ export default class RootErrorBoundary extends Component {
               <div style={{
                 marginTop: '1.5rem',
                 textAlign: 'left',
-                border: 'var(--glass-border, 1px solid rgba(255,255,255,0.08))',
+                border: 'var(--glass-border, 1px solid #D6D3CD)',
                 borderRadius: '12px',
                 padding: '0.75rem',
-                backgroundColor: 'var(--bg-tertiary, rgba(255,255,255,0.03))',
+                backgroundColor: 'var(--bg-tertiary, #E4E0D8)',
               }}>
                 <pre style={{
                   margin: 0,
@@ -125,7 +125,7 @@ export default class RootErrorBoundary extends Component {
                   lineHeight: 1.6,
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
-                  color: 'var(--text-secondary, rgba(235,235,245,0.6))',
+                  color: 'var(--text-secondary, #5C646B)',
                   fontFamily: 'ui-monospace, monospace',
                 }}>{report}</pre>
                 <button onClick={this.copy} style={{
@@ -134,7 +134,7 @@ export default class RootErrorBoundary extends Component {
                   border: 'none',
                   padding: 0,
                   fontSize: '12px',
-                  color: 'var(--accent-blue, #2563EB)',
+                  color: 'var(--accent-blue-text, #7D6032)',
                   textDecoration: 'underline',
                   cursor: 'pointer',
                 }}>
