@@ -89,6 +89,19 @@ test('sin movimientos, la hoja lo dice', () => {
   expect(screen.getByRole('dialog').textContent).toMatch(/No hay movimientos para mostrar/)
 })
 
+test('el detalle es un popup centrado en el body y bloquea el scroll de fondo', () => {
+  render(<NetWorthCard {...base} />)
+  fireEvent.click(screen.getByRole('button', { name: /YTD/ }))
+  const dialog = screen.getByRole('dialog', { name: /Rendimiento YTD/ })
+  expect(dialog.parentElement).toBe(document.body)
+  expect(dialog.className).toMatch(/items-center/)
+  expect(dialog.className).not.toMatch(/items-end/)
+  expect(document.body.style.position).toBe('fixed')
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.body.style.position).not.toBe('fixed')
+})
+
 test('tocar YTD abre el desglose; la i revela el arranque y las transferencias', () => {
   render(<NetWorthCard {...base} />)
   fireEvent.click(screen.getByRole('button', { name: /YTD/ }))
