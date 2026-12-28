@@ -17,6 +17,7 @@ import Header from '@/components/dashboard/Header'
 import MobileNav from '@/components/dashboard/MobileNav'
 import { TEMPLATES } from '@/lib/spreadsheet/formulas'
 import { hasDemoData } from '@/lib/demoData'
+import { useUsageSession } from '@/hooks/useUsageOverlay'
 
 const SpreadsheetGrid = dynamic(() => import('@/components/spreadsheet/SpreadsheetGrid'), { ssr: false })
 const PortfolioSpreadsheet = dynamic(() => import('@/components/dashboard/PortfolioSpreadsheet'), { ssr: false })
@@ -90,6 +91,7 @@ export default function SpreadsheetPage() {
     handleRefresh, pricesLoading, ratesLoading,
     sheetObservations, saveSheetObservations,
   } = useDashboardData({ user, lang, activePortfolio: SHEET_SCOPE })
+  useUsageSession({ demo: hasDemoData(items), optOut: settings?.usageOptOut === true })
 
   // El usuario lo pidio con estas palabras: "utilizar el boton de refresh propio
   // para que recapacite y repare la tabla despues de poner info nueva". El
@@ -229,7 +231,7 @@ export default function SpreadsheetPage() {
   if (!user) return null
 
   return (
-    <div className="min-h-screen flex flex-col bg-theme-base">
+    <div className="min-h-screen flex flex-col bg-theme-base" data-usage="spreadsheet.page">
       <a href="#main-content" className="skip-link">{t('Ir al contenido', 'Skip to content')}</a>
       {/* FASE EM. onRefresh was a no-op and loadStagesDone/Total weren't passed
           at all, so the refresh button on this page never did anything AND
