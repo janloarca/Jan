@@ -242,12 +242,20 @@ export default function Header({ user, lang, setLang, onImport, onSignOut, onRef
               <div className="relative" ref={newMenuRef}>
                 <button onClick={() => setNewMenuOpen((v) => !v)}
                   aria-haspopup="menu" aria-expanded={newMenuOpen}
-                  aria-label={lang === 'es' ? 'Agregar' : 'Add'}
-                  className="btn-primary text-body !rounded-full" data-tour="header-new">
+                  aria-label={enrichGapCount > 0
+                    ? (lang === 'es' ? `Agregar, ${enrichGapCount} datos por completar` : `Add, ${enrichGapCount} details to complete`)
+                    : (lang === 'es' ? 'Agregar' : 'Add')}
+                  className="btn-primary text-body !rounded-full relative" data-tour="header-new">
                   {/* A 320 px el header no cabe con la etiqueta: queda el +,
                       y el aria-label ya dice "Agregar". */}
                   <Plus size={14} /> <span className="hidden min-[400px]:inline">{lang === 'es' ? 'Nuevo' : 'New'}</span>
                   <ChevronDown size={13} className={`hidden min-[400px]:block ${newMenuOpen ? 'rotate-180 transition-transform' : 'transition-transform'}`} />
+                  {enrichGapCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold leading-[18px] text-center"
+                      style={{ backgroundColor: 'var(--alert-warn-icon)', color: 'var(--bg-canvas)' }}>
+                      {enrichGapCount > 99 ? '99+' : enrichGapCount}
+                    </span>
+                  )}
                 </button>
                 {newMenuOpen && (
                   <>

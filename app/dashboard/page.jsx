@@ -9,7 +9,7 @@ import { useDashboardData } from '@/hooks/useDashboardData'
 import { useIngestRules } from '@/hooks/useIngestRules'
 import { getItemValue, formatCurrency, getTypeCategory, ibkrAttentionNeeded } from '@/components/dashboard/utils'
 import { computeLoadStages } from '@/lib/loadStages'
-import { readDismissed, countPending, pendingBreakdown, DISMISS_EVENT, undismiss } from '@/lib/suggestionDismissals'
+import { readDismissed, countPending, DISMISS_EVENT, undismiss } from '@/lib/suggestionDismissals'
 import { createUndoToastController, previousFieldValues } from '@/lib/undoToast'
 import UndoToast from '@/components/ui/UndoToast'
 import { showsRateTable } from '@/lib/currencyRates'
@@ -117,7 +117,6 @@ const InvestmentComparator = dynamic(() => import('@/components/dashboard/Invest
 // N trimestres guardados" confirmation, short enough to still feel automatic.
 const IBKR_AUTO_ADVANCE_MS = 1600
 
-import ChispuSuggestions from '@/components/dashboard/ChispuSuggestions'
 import { reconcileBrokerPositions } from '@/lib/brokerReconcile'
 import { analyzeDataCompleteness } from '@/lib/dataCompleteness'
 import { detectPhantomFlows } from '@/lib/phantomFlows'
@@ -1034,10 +1033,6 @@ export default function DashboardPage() {
     [suggestionFindings, dismissedIds]
   )
   pendingFindingsRef.current = pendingFindings
-  const pendingDetail = useMemo(
-    () => pendingBreakdown(suggestionFindings, dismissedIds, lang).map((g) => `${g.n} ${g.label}`).join(', '),
-    [suggestionFindings, dismissedIds, lang]
-  )
 
   // Export XLSX
   const handleExport = useCallback(async () => {
@@ -1493,7 +1488,6 @@ export default function DashboardPage() {
         onCashFlow={handleOpenCashflow}
         onSell={handleOpenSellPicker}
         onTransfer={handleOpenTransfer}
-        onReview={handleOpenReview}
         onPriceAlerts={() => setModal('priceAlerts')}
         alertCount={(alerts || []).length}
       />
@@ -1634,26 +1628,6 @@ export default function DashboardPage() {
               {lang === 'es' ? 'Actualizar' : 'Refresh'}
             </button>
           )}
-          {/* Señal secundaria y muda de "falta algo por completar", separada
-              a propósito del indicador de arriba (que solo habla de
-              sincronización, nunca de completitud — mismo criterio que
-              ChispuSuggestions). Sin urgencia visual salvo score bajo, y
-              nunca obligatoria: lleva a la card de sugerencias (SUGG-01) sin
-              interrumpir nada. Se oculta entera con score 100. */}
-          {dataCompleteness.globalScore < 100 && pendingFindings > 0 && (
-            <button
-              onClick={handleEnrichGuided}
-              className="text-xs transition-colors hover:opacity-80"
-              title={lang === 'es'
-                ? `Datos de tus cuentas que faltan o conviene revisar: ${pendingDetail}. Toca para completarlos uno por uno; cada uno baja el contador al resolverlo o descartarlo.`
-                : `Account details that are missing or worth reviewing: ${pendingDetail}. Tap to complete them one by one; each one lowers the count once resolved or dismissed.`}
-              style={{ color: dataCompleteness.globalScore < 60 ? 'var(--accent-orange)' : 'var(--text-muted)' }}
-            >
-              {lang === 'es'
-                ? `· ${pendingFindings} ${pendingFindings === 1 ? 'dato' : 'datos'} por completar`
-                : `· ${pendingFindings} ${pendingFindings === 1 ? 'detail' : 'details'} to complete`}
-            </button>
-          )}
           </>}
           {entities && entities.length > 1 && (
             <EntitySwitcher
@@ -1783,36 +1757,10 @@ export default function DashboardPage() {
             repeated (emergency fund, FIRE, savings rate, passive income) live in
             their dedicated cards, and the row left dead whitespace on tablets. */}
 
-        {/* Chispu te sugiere — data gaps with one-tap fixes. HIGH-severity
-            findings surface above the fold (before composition/actions);
-            otherwise the card sits below the action row. */}
         {(() => {
-          const hasHigh = dataCompleteness.findings.some((f) => f.severity === 'high')
           const showFx = showsRateTable(portfolioItems)
-          const suggestionsCard = (
-            <CardBoundary id="SUGG-01">
-              <ChispuSuggestions
-                onDismissed={handleSuggestionDismissed}
-                findings={suggestionFindings}
-                globalScore={dataCompleteness.globalScore}
-                items={items}
-                lang={lang}
-                onEditItem={handleOpenEditItem}
-                onOpenCashflow={handleOpenCashflowPrefilled}
-                onOpenReview={handleOpenReview}
-                onCompleteAll={handleEnrichGuided}
-                onOpenLiquidYield={() => setModal('liquidYield')}
-                onConfirmDistinct={(f) => {
-                  (f.action?.itemIds || []).forEach((id) => updateItem(id, { _dupConfirmedDistinct: true }))
-                }}
-                onApplySuggestion={updateItem}
-              />
-            </CardBoundary>
-          )
           return (
             <>
-              {hasHigh && suggestionsCard}
-
               {/* ═══ COMPOSICIÓN: Allocation + Rendimiento por institución ═══
                   Dos COLUMNAS independientes, no una grilla por filas: en una
                   grilla, la fila 2 arranca donde termina la card más alta de la
@@ -1877,8 +1825,6 @@ export default function DashboardPage() {
 
                 {QUICK_ACTIONS_CARD_ENABLED && <CardBoundary id="ACT-01" className="hidden lg:block">{quickActions}</CardBoundary>}
               </div>
-
-              {!hasHigh && suggestionsCard}
             </>
           )
         })()}
@@ -2528,14 +2474,25 @@ export default function DashboardPage() {
       {enrichShown && (
         <EnrichModal
           items={portfolioItems}
-          findings={dataCompleteness.findings}
+          findings={suggestionFindings}
           pendingCount={pendingFindings}
+          globalScore={dataCompleteness.globalScore}
           contributionWarning={contributionWarning}
           lang={lang}
           onClose={handleCloseEnrich}
           onPickAccount={handleEnrichAccount}
           onPickInstitution={handleEnrichInstitution}
           onGuided={handleEnrichGuided}
+          onReviewAll={handleOpenReview}
+          onEditItem={handleOpenEditItem}
+          onOpenCashflow={handleOpenCashflowPrefilled}
+          onOpenReview={handleOpenReview}
+          onOpenLiquidYield={() => setModal('liquidYield')}
+          onConfirmDistinct={(f) => {
+            (f.action?.itemIds || []).forEach((id) => updateItem(id, { _dupConfirmedDistinct: true }))
+          }}
+          onApplySuggestion={updateItem}
+          onDismissed={handleSuggestionDismissed}
           onBrokerChecklist={brokersOn ? () => { setShowEnrich(false); setBrokerCompletionId('ibkr') } : null}
           hasBroker={brokersOn && portfolioItems.some((it) => it._source === 'ibkr')}
         />

@@ -121,18 +121,12 @@ const DEMO_STEPS = (t) => [
   // en la nada y el tour espera ~2s antes de saltarla. Volver a ponerlo junto
   // con QUICK_ACTIONS_CARD_ENABLED en app/dashboard/page.jsx.
   {
-    anchor: '[data-card-id="SUGG-01"]',
-    title: t('Chispu te cuida los datos', 'Chispu watches your data'),
-    body: t('Si a una cuenta le falta historia, fecha o moneda, aquí aparece la sugerencia con un botón para arreglarlo.',
-            'If an account is missing history, a date, or a currency, the suggestion shows up here with a one-tap fix.'),
-  },
-  {
     // One step, because "Nuevo" is now the single door for adding data: manual,
-    // broker connection and file import all live in its menu.
+    // broker connection, file import, and completing what is missing.
     anchor: '[data-tour="header-new"]',
     title: t('Todo entra por "Nuevo"', 'Everything starts at "New"'),
-    body: t('Ese botón abre las tres formas de meter tu dinero: agregarlo a mano, conectar tu broker para sync automático, o importar un archivo (detectamos IBKR, Binance, Schwab, Fidelity).',
-            'That button opens the three ways to get your money in: add it by hand, connect your broker for automatic sync, or import a file (we detect IBKR, Binance, Schwab, Fidelity).'),
+    body: t('Ese botón abre las formas de meter tu dinero y, si falta una fecha, un costo o un movimiento, Completar información te dice qué falta y cómo llenarlo.',
+            'That button opens the ways to get your money in and, if a date, a cost, or a movement is missing, Complete your data shows what is missing and how to fill it.'),
   },
   {
     anchor: '[data-tour="nav"]',

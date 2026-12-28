@@ -48,9 +48,15 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
             {pathname === '/friends' && <span aria-hidden="true" className="w-5 h-[2px] rounded-full mt-0.5" style={{ backgroundColor: 'var(--accent-brand)' }} />}
             </Link>
           )}
-          <button onClick={handleAdd} aria-label={t('Agregar', 'Add')} aria-expanded={addSheet ? addOpen : undefined} aria-haspopup={addSheet ? 'menu' : undefined} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: 'var(--text-secondary)' }}>
-            <div className="w-10 h-10 -mt-5 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)', boxShadow: 'var(--shadow-elevated)' }}>
+          <button onClick={handleAdd} aria-label={enrichGapCount > 0 ? t(`Agregar, ${enrichGapCount} datos por completar`, `Add, ${enrichGapCount} details to complete`) : t('Agregar', 'Add')} aria-expanded={addSheet ? addOpen : undefined} aria-haspopup={addSheet ? 'menu' : undefined} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: 'var(--text-secondary)' }}>
+            <div className="relative w-10 h-10 -mt-5 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)', boxShadow: 'var(--shadow-elevated)' }}>
               <Plus size={20} strokeWidth={1.75} />
+              {enrichGapCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-0.5 rounded-full text-[10px] font-semibold leading-4 text-center"
+                  style={{ backgroundColor: 'var(--alert-warn-icon)', color: 'var(--bg-canvas)' }}>
+                  {enrichGapCount > 99 ? '99+' : enrichGapCount}
+                </span>
+              )}
             </div>
             <span className="text-micro">{t('Agregar', 'Add')}</span>
           </button>
@@ -72,12 +78,40 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
                 <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }}>
                   <a.icon size={18} />
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block text-body" style={{ color: 'var(--text-primary)' }}>{a.label}</span>
                   {a.desc && <span className="block text-caption" style={{ color: 'var(--text-muted)' }}>{a.desc}</span>}
                 </span>
+                {a.badge != null && (
+                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full shrink-0"
+                    style={{ backgroundColor: 'var(--alert-warn-bg)', color: 'var(--alert-warn-icon)' }}>
+                    {a.badge}
+                  </span>
+                )}
               </button>
             ))}
+            {onEnrich && (
+              <button role="menuitem" onClick={() => { setAddOpen(false); onEnrich() }}
+                className="w-full flex items-center gap-3 px-4 py-3 min-h-[44px] text-left rounded-lg hover:bg-theme-elevated transition-colors">
+                <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }}>
+                  <Sparkles size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body" style={{ color: 'var(--text-primary)' }}>{t('Completar información', 'Complete your data')}</span>
+                  <span className="block text-caption" style={{ color: 'var(--text-muted)' }}>
+                    {enrichGapCount > 0
+                      ? t(`${enrichGapCount} ${enrichGapCount === 1 ? 'dato' : 'datos'} por completar`, `${enrichGapCount} ${enrichGapCount === 1 ? 'detail' : 'details'} to complete`)
+                      : t('Fechas, costos y movimientos', 'Dates, costs and movements')}
+                  </span>
+                </span>
+                {enrichGapCount > 0 && (
+                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full shrink-0"
+                    style={{ backgroundColor: 'var(--alert-warn-bg)', color: 'var(--alert-warn-icon)' }}>
+                    {enrichGapCount}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -120,10 +154,8 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
               </Link>
             )}
             {[
-              // On a phone the header's "Nuevo" menu is cramped and the big +
-              // goes straight to adding a position, so completing what is
-              // already there needs its own door here or it is unreachable.
-              onEnrich && { action: onEnrich, icon: Sparkles, label: t('Completar información', 'Complete your data'), badge: enrichGapCount > 0 ? enrichGapCount : null },
+              // Completar información vive en Agregar, junto al resto de las
+              // puertas de datos. Más ya no la duplica.
               onChat && { action: onChat, icon: MessageSquare, label: t('Asistente AI', 'AI Assistant') },
               { action: onImport, icon: Upload, label: t('Importar archivo', 'Import file') },
               { action: onExport, icon: Download, label: t('Exportar Excel', 'Export Excel') },

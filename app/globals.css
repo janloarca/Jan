@@ -1471,3 +1471,11 @@ html {
   .sheet-table td.sticky.left-0.pl-12 { padding-left: 1.75rem; }
   .sheet-table td.sticky.left-0.pl-16 { padding-left: 2.25rem; }
 }
+
+/* Privacy mode: hide amounts without changing layout. The app turns this on
+   with data-privacy="on" or class privacy-mode on <html>. */
+html[data-privacy="on"] .privacy-amount,
+html.privacy-mode .privacy-amount {
+  filter: blur(7px);
+  user-select: none;
+}
