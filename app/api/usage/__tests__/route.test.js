@@ -104,7 +104,7 @@ describe('GET /api/usage/report', () => {
       collection: () => ({
         get: async () => ({
           docs: [
-            { data: () => ({ products: { networth: { ms: 1000, opens: 1 } }, features: { 'networth.hero': { ms: 1000, opens: 1, interactions: 1 } } }) },
+            { id: 'user-1', data: () => ({ products: { networth: { ms: 1000, opens: 1 } }, features: { 'networth.hero': { ms: 1000, opens: 1, interactions: 1 } } }) },
           ],
         }),
       }),

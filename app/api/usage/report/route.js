@@ -3,7 +3,7 @@ import { verifyAuth } from '@/lib/apiAuth'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { rateLimit } from '@/lib/rateLimit'
 import { canReadUsageReport } from '@/lib/usageAccess'
-import { aggregateWeek } from '@/lib/usageAggregate'
+import { aggregateWeek, previousIsoWeekId } from '@/lib/usageAggregate'
 import { isoWeekId, isIsoWeekId } from '@/lib/usageTime'
 
 export const dynamic = 'force-dynamic'
@@ -27,8 +27,14 @@ export async function GET(request) {
     if (!db) return NextResponse.json({ error: 'Server not configured' }, { status: 503 })
 
     const snap = await db.collection(`usageWeeks/${week}/users`).get()
-    const docs = snap.docs.map((d) => d.data() || {})
-    const report = aggregateWeek(docs, week)
+    const docs = snap.docs.map((d) => ({ uid: d.id, ...(d.data() || {}) }))
+    const prevWeek = previousIsoWeekId(week)
+    let previousDocs = []
+    if (prevWeek) {
+      const prevSnap = await db.collection(`usageWeeks/${prevWeek}/users`).get()
+      previousDocs = prevSnap.docs.map((d) => ({ uid: d.id, ...(d.data() || {}) }))
+    }
+    const report = aggregateWeek(docs, week, previousDocs)
     return NextResponse.json(report)
   } catch (err) {
     console.error('[usage] report failed:', err?.message)

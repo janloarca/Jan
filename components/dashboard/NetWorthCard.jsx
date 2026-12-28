@@ -10,6 +10,7 @@ import { computeDayMovers } from '@/lib/dayMovers'
 import { startKindOf } from '@/lib/ytdAnchor'
 import NetWorthCompositionCard from './NetWorthCompositionCard'
 import { COMPOSITION_ORDER, buildNetWorthComposition } from '@/lib/netWorthComposition'
+import { useUsageOverlay } from '@/hooks/useUsageOverlay'
 
 const DayMoversSheet = dynamic(() => import('./DayMoversSheet'))
 const YtdBreakdownSection = dynamic(() => import('./YtdBreakdownSection'))
@@ -45,6 +46,9 @@ export default function NetWorthCard({
   const [dayOpen, setDayOpen] = useState(false)
   const [ytdOpen, setYtdOpen] = useState(false)
   const [cashOpen, setCashOpen] = useState(false)
+  // El desglose YTD ahora vive en esta tarjeta (popup), no en el tablero.
+  // El overlay del medidor compartido tiene que seguir al estado local.
+  useUsageOverlay('networth.ytd-breakdown', ytdOpen)
   const pickerRef = useRef(null)
 
   useEffect(() => {

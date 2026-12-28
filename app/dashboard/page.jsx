@@ -882,7 +882,6 @@ export default function DashboardPage() {
     : modal === 'liquidYield' ? 'networth.liquid-yield'
     : modal === 'quarterly' ? 'networth.quarterly'
     : modal === 'optimize' ? 'networth.optimize'
-    : ytdBreakdownOpen ? 'networth.ytd-breakdown'
     : null
   useUsageOverlay(usageOverlay, !!usageOverlay)
   const handleClearDemo = useCallback(async () => {

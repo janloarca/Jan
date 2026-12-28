@@ -43,7 +43,7 @@ export default function GlobalBoard({ global, loading, error, lang, t, metric = 
   }, [api, optedIn, onChanged, flash, t])
 
   return (
-    <div className="card">
+    <div className="card" data-usage="friends.global-ranking">
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b" style={{ borderColor: 'var(--card-border)' }}>
         <div className="min-w-0">
           <div className="text-sm font-semibold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}><Globe size={15} strokeWidth={1.5} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />{t('Ranking global', 'Global ranking')}</div>

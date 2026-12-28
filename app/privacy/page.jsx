@@ -17,7 +17,7 @@ function Section({ title, children }) {
 const COPY = {
   en: {
     title: 'Privacy Policy',
-    updated: 'Last updated: December 27, 2026',
+    updated: 'Last updated: December 28, 2026',
     back: '← Back',
     s1: '1. What we collect',
     s1items: [
@@ -26,11 +26,11 @@ const COPY = {
       'Broker credentials, encrypted (AES-256-GCM), if you connect an API integration.',
       'Files you upload to import (CSV, Excel, PDF statements).',
       'Basic technical data (language, base currency, time zone) so the app works correctly.',
-      'Product usage: which screens and sections you have open, how long they stay visible and active, and how many times you open or tap them. This measurement never includes amounts, account names, asset names, transaction details, file contents, chat messages, your name, or your email.',
+      'Product usage: which screens and sections you have open, how long they stay visible and active, and how many times you open or tap them. On Friends this includes the personal card, groups, member details, the period selector, the global ranking, invitations, and whether Friends is turned off. Weekly totals can also show how many Friends users came back from the previous week. This measurement never includes amounts, returns, symbols, account names, asset names, transaction details, file contents, chat messages, invitation codes, your name, or your email.',
     ],
     s1note: 'We never ask for or store your card number or your direct banking login credentials.',
     s2: '2. What we use it for',
-    s2p: 'To calculate and show you the value and performance of your portfolio, sync with the brokers you connect, convert statements with AI when you ask us to, and send you the notifications you turn on (maturities, dividends, reminders, periodic summaries). Usage measurements are used only to see which parts of Chispu people actually spend time in, so the product can be improved. We never sell your financial data.',
+    s2p: 'To calculate and show you the value and performance of your portfolio, sync with the brokers you connect, convert statements with AI when you ask us to, and send you the notifications you turn on (maturities, dividends, reminders, periodic summaries). Usage measurements are used only to see which parts of Chispu people actually spend time in, including which Friends features hold attention and how often existing Friends users return, so the product can be improved. We never sell your financial data.',
     s3: '3. Who we share it with',
     s3p: 'We use the following providers to operate the platform (data subprocessors):',
     s3items: [
@@ -62,7 +62,7 @@ const COPY = {
   },
   es: {
     title: 'Política de privacidad',
-    updated: 'Última actualización: 27 de diciembre de 2026',
+    updated: 'Última actualización: 28 de diciembre de 2026',
     back: '← Volver',
     s1: '1. Qué recolectamos',
     s1items: [
@@ -71,11 +71,11 @@ const COPY = {
       'Credenciales de broker, cifradas (AES-256-GCM), si conectas una integración por API.',
       'Archivos que subes para importar (CSV, Excel, estados de cuenta en PDF).',
       'Datos técnicos básicos (idioma, moneda base, zona horaria) para que la app funcione bien.',
-      'Uso del producto: qué pantallas y secciones tienes abiertas, cuánto tiempo permanecen visibles y activas, y cuántas veces las abres o las tocas. Esta medición nunca incluye montos, nombres de cuentas, nombres de activos, detalle de movimientos, contenido de archivos, mensajes del chat, tu nombre ni tu correo.',
+      'Uso del producto: qué pantallas y secciones tienes abiertas, cuánto tiempo permanecen visibles y activas, y cuántas veces las abres o las tocas. En Amigos eso incluye la tarjeta personal, los grupos, el detalle de un miembro, el selector de periodo, el ranking global, las invitaciones y si Amigos está apagado. Los totales semanales también pueden mostrar cuántas personas de Amigos volvieron respecto de la semana anterior. Esta medición nunca incluye montos, retornos, símbolos, nombres de cuentas, nombres de activos, detalle de movimientos, contenido de archivos, mensajes del chat, códigos de invitación, tu nombre ni tu correo.',
     ],
     s1note: 'Nunca pedimos ni guardamos el número de tu tarjeta ni las claves de tu banco.',
     s2: '2. Para qué lo usamos',
-    s2p: 'Para calcular y mostrarte el valor y el rendimiento de tu portafolio, sincronizar con los brokers que conectas, convertir estados de cuenta con IA cuando nos lo pides, y enviarte los avisos que actives (vencimientos, dividendos, recordatorios, resúmenes periódicos). Las mediciones de uso sirven solo para ver en qué partes de Chispu la gente pasa tiempo, y así mejorar el producto. Nunca vendemos tus datos financieros.',
+    s2p: 'Para calcular y mostrarte el valor y el rendimiento de tu portafolio, sincronizar con los brokers que conectas, convertir estados de cuenta con IA cuando nos lo pides, y enviarte los avisos que actives (vencimientos, dividendos, recordatorios, resúmenes periódicos). Las mediciones de uso sirven solo para ver en qué partes de Chispu la gente pasa tiempo, incluidas las funciones de Amigos y cuántas personas que ya usaban Amigos vuelven, y así mejorar el producto. Nunca vendemos tus datos financieros.',
     s3: '3. Con quién lo compartimos',
     s3p: 'Usamos estos proveedores para operar la plataforma (encargados del tratamiento):',
     s3items: [

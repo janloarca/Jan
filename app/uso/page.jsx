@@ -153,6 +153,52 @@ export default function UsageReportPage() {
               </div>
             </div>
 
+            {report.friends && (
+              <section className="card p-4 space-y-3">
+                <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Amigos: retorno y tiempo por función', 'Friends: return and time by feature')}</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('Personas', 'People')}</div>
+                    <div className="text-lg font-bold font-mono">{report.friends.users}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('Volvieron', 'Returned')}</div>
+                    <div className="text-lg font-bold font-mono">{report.friends.returningUsers}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('Tasa de retorno', 'Return rate')}</div>
+                    <div className="text-lg font-bold font-mono">{Math.round((report.friends.returnRate || 0) * 1000) / 10}%</div>
+                  </div>
+                  <div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('Tiempo activo', 'Active time')}</div>
+                    <div className="text-lg font-bold font-mono">{fmtMs(report.friends.activeMs)}</div>
+                  </div>
+                </div>
+                {(report.friends.features || []).length === 0 ? (
+                  <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{t('Todavía no hay uso de Amigos esta semana.', 'No Friends usage yet this week.')}</p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr style={{ color: 'var(--text-muted)' }}>
+                        <th className="text-left font-medium pb-2">{t('Función', 'Feature')}</th>
+                        <th className="text-right font-medium pb-2">{t('Tiempo', 'Time')}</th>
+                        <th className="text-right font-medium pb-2">{t('Personas', 'Users')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.friends.features.map((row) => (
+                        <tr key={row.id} className="border-t" style={{ borderColor: 'var(--card-border)' }}>
+                          <td className="py-2" style={{ color: 'var(--text-primary)' }}>{labelOf(row, lang)}</td>
+                          <td className="py-2 text-right font-mono">{fmtMs(row.ms)}</td>
+                          <td className="py-2 text-right font-mono">{row.users}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+            )}
+
             <section className="card p-4 overflow-x-auto">
               <h2 className="text-sm font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>{t('Por producto', 'By product')}</h2>
               <table className="w-full text-sm">
