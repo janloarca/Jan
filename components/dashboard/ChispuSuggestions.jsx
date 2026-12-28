@@ -9,7 +9,7 @@ import { currencyOptions } from '@/lib/currencies'
 import { readDismissed, writeDismissed, DISMISS_EVENT } from '@/lib/suggestionDismissals'
 import {
   inlineFieldOf, patchForInlineField, sortFindingsBySeverity, suggestionActionLabel,
-  itemCurrencyOf, itemHasAmounts, currencyChangePatch,
+  itemCurrencyOf, itemHasAmounts, currencyChangePatch, ambiguousInlineCost, isEditorMarketAsset,
 } from '@/lib/completeDataFields'
 
 // Lista de huecos de datos. Vive dentro de Completar información.
@@ -125,8 +125,10 @@ export default function ChispuSuggestions({
   }
 
   const actionLabel = (f) => {
+    const item = f.itemId ? items.find((it) => it.id === f.itemId) : null
     const inline = inlineFieldOf(f)
-    if (inline && (f._ids?.length || 1) === 1 && onApplySuggestion) return inline[lang === 'es' ? 'es' : 'en']
+    const marketCurrency = f.action?.field === 'currency' && isEditorMarketAsset(item)
+    if (inline && !marketCurrency && (f._ids?.length || 1) === 1 && onApplySuggestion) return inline[lang === 'es' ? 'es' : 'en']
     if (f.action?.kind === 'cashflow') return t('Capturar historia', 'Add history')
     if (f.action?.kind === 'review') return t('Revisar', 'Review')
     if (f.action?.kind === 'liquid-yield') return t('Ver el desglose', 'See the breakdown')
@@ -136,12 +138,15 @@ export default function ChispuSuggestions({
     if (f.action?.field === 'linkedDebtId') return t('Vincular deuda', 'Link debt')
     if (f.action?.field === 'currentValue') return t('Actualizar valor', 'Update value')
     if (f.action?.field === 'movements') return t('Revisar movimientos', 'Review movements')
+    if (marketCurrency) return t('Elegir moneda en el editor', 'Choose currency in the editor')
     return t('Abrir editor', 'Open editor')
   }
 
   const runAction = (f) => {
     const inline = inlineFieldOf(f)
-    if (embedded && inline && (f._ids?.length || 1) === 1 && onApplySuggestion) {
+    const itemForInline = f.itemId ? items.find((it) => it.id === f.itemId) : null
+    const marketCurrency = f.action?.field === 'currency' && isEditorMarketAsset(itemForInline)
+    if (embedded && inline && !marketCurrency && (f._ids?.length || 1) === 1 && onApplySuggestion) {
       setEditingId(f.id)
       setDraft('')
       setCustomStyle('')
@@ -183,7 +188,9 @@ export default function ChispuSuggestions({
       ? (customStyle.trim() ? { investmentStyle: 'custom', investmentStyleCustom: customStyle.trim() } : null)
       : patchForInlineField(field, value)
     if (!patch) {
-      setFieldError(field === 'purchasePrice'
+      setFieldError(field === 'purchasePrice' && ambiguousInlineCost(value)
+        ? t('Ese monto es ambiguo: 1,000 puede ser mil o uno. Escríbelo sin separador de miles, por ejemplo 1000.', 'That amount is ambiguous: 1,000 could mean one thousand or one. Write it without a thousands separator, for example 1000.')
+        : field === 'purchasePrice'
         ? t('Escribe un costo válido, por ejemplo 10,50.', 'Enter a valid cost, for example 10.50.')
         : t('Completa el campo antes de guardar.', 'Fill in the field before saving.'))
       return
@@ -229,7 +236,9 @@ export default function ChispuSuggestions({
       <ul className={embedded ? 'divide-y' : 'space-y-2.5'} style={embedded ? { borderColor: 'var(--card-border)' } : undefined}>
         {shown.map((f) => {
           const inline = inlineFieldOf(f)
-          const canInline = embedded && inline && (f._ids?.length || 1) === 1 && onApplySuggestion && !applied.has(f.id)
+          const rowItem = f.itemId ? items.find((it) => it.id === f.itemId) : null
+          const marketCurrency = f.action?.field === 'currency' && isEditorMarketAsset(rowItem)
+          const canInline = embedded && inline && !marketCurrency && (f._ids?.length || 1) === 1 && onApplySuggestion && !applied.has(f.id)
           const isEditing = canInline && editingId === f.id
           return (
           <li key={f.id} className={embedded ? 'py-3' : 'rounded-xl border p-3'}
@@ -338,6 +347,10 @@ export default function ChispuSuggestions({
                           <button type="button" disabled={saving} onClick={() => resolveCurrency('relabel')}
                             className="px-2.5 py-1.5 min-h-[44px] rounded-lg font-medium border" style={{ borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}>
                             {t('Solo cambiar la etiqueta', 'Just change the label')}
+                          </button>
+                          <button type="button" disabled={saving} onClick={() => setPendingCurrency(null)}
+                            className="px-2.5 py-1.5 min-h-[44px] rounded-lg font-medium" style={{ color: 'var(--text-muted)' }}>
+                            {t('Cancelar', 'Cancel')}
                           </button>
                         </div>
                       </div>

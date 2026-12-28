@@ -64,6 +64,37 @@ test('un hallazgo que no es un campo simple sigue abriendo el editor', () => {
   expect(onEditItem).toHaveBeenCalledWith(items[0], 'incomeDestination')
 })
 
+test('un costo ambiguo como 1,000 no se guarda', async () => {
+  const onApplySuggestion = jest.fn(async () => {})
+  const costItems = [{ id: 'bond', name: 'Bono Demo', symbol: 'BONO', type: 'Bond', quantity: 1, purchasePrice: 0, currentPrice: 0, currency: 'USD', institution: 'X' }]
+  const costFinding = [{
+    id: 'no-cost:bond', code: 'no-cost-basis', severity: 'medium', itemId: 'bond',
+    textEs: 'Bono Demo no tiene costo', textEn: 'Bono Demo has no cost',
+    action: { kind: 'edit-item', field: 'purchasePrice' }, suggestion: null,
+  }]
+  render(<EnrichModal items={costItems} findings={costFinding} pendingCount={1} lang="es" onClose={() => {}} onApplySuggestion={onApplySuggestion} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Poner costo' }))
+  fireEvent.change(screen.getByLabelText('Costo (USD)'), { target: { value: '1,000' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect((await screen.findByRole('alert')).textContent).toMatch(/ambiguo/)
+  expect(onApplySuggestion).not.toHaveBeenCalled()
+})
+
+test('la moneda de un activo de mercado abre el editor', () => {
+  const onClose = jest.fn()
+  const onEditItem = jest.fn()
+  const market = [{ id: 'aapl', name: 'Apple Demo', symbol: 'AAPL', type: 'Stock', quantity: 2, purchasePrice: 90, currentPrice: 100, currency: 'USD', institution: 'X' }]
+  const finding = [{
+    id: 'no-currency:aapl', code: 'no-currency', severity: 'medium', itemId: 'aapl',
+    textEs: 'Apple Demo no tiene moneda', textEn: 'Apple Demo has no currency',
+    action: { kind: 'edit-item', field: 'currency' }, suggestion: null,
+  }]
+  render(<EnrichModal items={market} findings={finding} pendingCount={1} lang="es" onClose={onClose} onEditItem={onEditItem} onApplySuggestion={async () => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir moneda en el editor' }))
+  expect(onClose).toHaveBeenCalled()
+  expect(onEditItem).toHaveBeenCalledWith(market[0], 'currency')
+})
+
 test('un costo inválido no se guarda y dice el error', async () => {
   const onApplySuggestion = jest.fn(async () => {})
   const costItems = [{ id: 'bond', name: 'Bono Demo', symbol: 'BONO', type: 'Bond', quantity: 1, purchasePrice: 0, currentPrice: 0, currency: 'GTQ', _originalCurrency: 'GTQ', institution: 'X' }]
@@ -95,6 +126,7 @@ test('asignar moneda a una cuenta con montos pregunta si convertir', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   expect(await screen.findByRole('button', { name: 'Convertir los montos' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Solo cambiar la etiqueta' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy()
   expect(onApplySuggestion).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Solo cambiar la etiqueta' }))
   await waitFor(() => expect(onApplySuggestion).toHaveBeenCalledWith('cash', { currency: 'GTQ' }))
