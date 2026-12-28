@@ -93,20 +93,12 @@ export default function CashBreakdownSheet({
         lang={lang}
         layer={90}
       >
-        <div className="text-sm leading-relaxed space-y-3" style={{ color: 'var(--text-secondary)' }}>
-          <p>
-            {t(
-              'Disponible es el efectivo en tus cuentas líquidas: bancos, ahorro, cheques y efectivo. Chispu las reconoce por el tipo de la cuenta (banco, cash, ahorro, checking, cuenta, efectivo).',
-              'Cash available is the money in your liquid accounts: bank, savings, checking and cash. Chispu recognizes them by account type (bank, cash, savings, checking).'
-            )}
-          </p>
-          <p>
-            {t(
-              'No entran acciones, cripto, bonos, inmuebles ni fondos, incluido un fondo líquido cuyo tipo es Fondo. Cada fila usa el mismo valor que suma el Disponible de la tarjeta, así que las cuentas cuadran con ese total.',
-              'Stocks, crypto, bonds, real estate and funds are left out, including a liquid fund whose type is Fund. Each row uses the same value that adds up to Cash available on the card, so the accounts match that total.'
-            )}
-          </p>
-        </div>
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          {t(
+            'Estas son tus cuentas líquidas, como las de banco y ahorro, de las que puedes usar el dinero con facilidad.',
+            'These are your liquid accounts, such as bank and savings accounts, whose money you can use readily.'
+          )}
+        </p>
       </DetailSheet>
     </>
   )

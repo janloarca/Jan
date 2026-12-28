@@ -43,5 +43,9 @@ test('la hoja muestra las cuentas y el total; la i abre el popup de cuentas líq
   expect(dialog.textContent).not.toMatch(/Fondo Líquido/)
   expect(dialog.textContent).toMatch(/\$2,500\.00/)
   fireEvent.click(screen.getByRole('button', { name: /Qué cuentas entran en Disponible/ }))
-  expect(screen.getByRole('dialog', { name: /Cuentas líquidas/ }).textContent).toMatch(/cuentas líquidas/)
+  const info = screen.getByRole('dialog', { name: /Cuentas líquidas/ }).textContent
+  expect(info).toMatch(/cuentas líquidas/)
+  expect(info).toMatch(/banco y ahorro/)
+  expect(info).not.toMatch(/Chispu las reconoce/)
+  expect(info).not.toMatch(/fondo líquido/)
 })

@@ -64,6 +64,7 @@ describe('YtdBreakdownSection', () => {
     render(<Harness initialOpen />)
     expect(document.body.textContent).not.toMatch(/Las transferencias entre cuentas propias se netean/)
     expect(document.body.textContent).not.toMatch(/Valor inicial del año/)
+    expect(screen.getByRole('dialog', { name: /Rendimiento YTD/ }).textContent).not.toMatch(/Desde /)
     fireEvent.click(screen.getByRole('button', { name: /Cómo se calcula este desglose/ }))
     const info = screen.getByRole('dialog', { name: /Cómo se calcula el YTD/ })
     const txt = info.textContent

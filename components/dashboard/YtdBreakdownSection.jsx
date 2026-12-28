@@ -183,11 +183,6 @@ export default function YtdBreakdownSection({
                 {statusLabel}
               </span>
             )}
-            {ytdStartTs ? (
-              <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                {lang === 'es' ? 'Desde ' : 'Since '}{formatDate(new Date(ytdStartTs))}
-              </p>
-            ) : null}
           </div>
         )}
 
