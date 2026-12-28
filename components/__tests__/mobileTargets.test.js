@@ -70,7 +70,7 @@ describe('objetivos táctiles por fuente', () => {
     expect(read('components/finance/FinanceTransactionList.jsx')).toMatch(/min-h-\[24px\] -my-1 transition-colors/)
   })
   test('la composición del patrimonio no corta "Caja & Bancos"', () => {
-    const src = read('components/dashboard/NetWorthCard.jsx')
+    const src = read('components/dashboard/NetWorthCompositionCard.jsx')
     expect(src).not.toMatch(/text-xs text-slate-400 truncate">\{catLabel\(seg\)\}/)
   })
   test('el nombre de un grupo largo se corta solo a sí mismo, no a su etiqueta de alcance', () => {
