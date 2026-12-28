@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react'
 import dynamic from 'next/dynamic'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import AnimatedNumber from '@/components/ui/AnimatedNumber'
 import { formatCurrency, formatDate, formatShortDate, getBaseCurrency, getItemValue, isExcludedFromNetWorth } from './utils'
 import { InfoTip } from '../ui/Tooltip'
@@ -13,6 +13,7 @@ import { COMPOSITION_ORDER, buildNetWorthComposition } from '@/lib/netWorthCompo
 
 const DayMoversSheet = dynamic(() => import('./DayMoversSheet'))
 const YtdBreakdownSection = dynamic(() => import('./YtdBreakdownSection'))
+const CashBreakdownSheet = dynamic(() => import('./CashBreakdownSheet'))
 
 export { COMPOSITION_ORDER }
 
@@ -42,6 +43,7 @@ export default function NetWorthCard({
   const [showPicker, setShowPicker] = useState(false)
   const [dayOpen, setDayOpen] = useState(false)
   const [ytdOpen, setYtdOpen] = useState(false)
+  const [cashOpen, setCashOpen] = useState(false)
   const pickerRef = useRef(null)
 
   useEffect(() => {
@@ -166,7 +168,7 @@ export default function NetWorthCard({
           {canOpenDay && (
             <button
               type="button"
-              onClick={() => { setYtdOpen(false); setDayOpen(true) }}
+              onClick={() => { setYtdOpen(false); setCashOpen(false); setDayOpen(true) }}
               aria-haspopup="dialog"
               aria-expanded={dayOpen}
               className="inline-flex items-center gap-1 min-h-[44px] px-1.5 -ml-1.5 rounded-md"
@@ -187,7 +189,7 @@ export default function NetWorthCard({
           {canOpenYTD && (
             <button
               type="button"
-              onClick={() => { setDayOpen(false); setYtdOpen(true) }}
+              onClick={() => { setDayOpen(false); setCashOpen(false); setYtdOpen(true) }}
               aria-haspopup="dialog"
               aria-expanded={ytdOpen}
               aria-controls="ytd-breakdown"
@@ -232,13 +234,22 @@ export default function NetWorthCard({
         )}
 
         {cashTotal != null && cashTotal > 0 && (
-          <div className="mt-4 lg:mt-auto pt-3 border-t border-glass-border/50 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => { setDayOpen(false); setYtdOpen(false); setCashOpen(true) }}
+            aria-haspopup="dialog"
+            aria-expanded={cashOpen}
+            className="mt-4 lg:mt-auto pt-3 border-t border-glass-border/50 flex items-center justify-between w-full min-h-[44px] text-left"
+          >
             <span className="text-xs flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--accent-cyan)', opacity: 0.6 }} />
               {lang === 'es' ? 'Disponible' : 'Cash available'}
             </span>
-            <span className="text-xs font-medium font-mono" style={{ color: 'var(--accent-cyan)' }}>{formatCurrency(cv(cashTotal), displayCur)}</span>
-          </div>
+            <span className="flex items-center gap-1">
+              <span className="text-xs font-medium font-mono" style={{ color: 'var(--accent-cyan)' }}>{formatCurrency(cv(cashTotal), displayCur)}</span>
+              <ChevronRight aria-hidden="true" size={14} strokeWidth={2.25} style={{ color: 'var(--text-muted)' }} />
+            </span>
+          </button>
         )}
       </div>
 
@@ -277,6 +288,16 @@ export default function NetWorthCard({
         ytdCalibrated={ytdCalibrated}
         cur={displayCur}
         convert={cv}
+      />
+
+      <CashBreakdownSheet
+        open={cashOpen}
+        onClose={() => setCashOpen(false)}
+        lang={lang}
+        items={items}
+        cashTotal={cashTotal}
+        cv={cv}
+        displayCur={displayCur}
       />
     </>
   )

@@ -65,12 +65,14 @@ describe('YtdBreakdownSection', () => {
     expect(document.body.textContent).not.toMatch(/Las transferencias entre cuentas propias se netean/)
     expect(document.body.textContent).not.toMatch(/Valor inicial del año/)
     fireEvent.click(screen.getByRole('button', { name: /Cómo se calcula este desglose/ }))
-    const txt = document.body.textContent
+    const info = screen.getByRole('dialog', { name: /Cómo se calcula el YTD/ })
+    const txt = info.textContent
     expect(txt).toMatch(/Las transferencias entre cuentas propias se netean y no se contabilizan como rendimiento\./)
     expect(txt).toMatch(/Transferencias internas neteadas: IDC −\$223\.97 · AIXEN \+\$223\.97\./)
     expect(txt).toMatch(/Valor inicial del año: \$11,756\.88 · /)
     expect(txt).toMatch(/Arranque del año \(solo activos\)/)
     expect(txt).toMatch(/· estimado/)
+    expect(screen.getByRole('dialog', { name: /Rendimiento YTD/ }).textContent).not.toMatch(/Valor inicial del año/)
   })
 
   it('si las filas NO suman el YTD, lo dice con las dos cifras en vez de esconderlo', () => {
