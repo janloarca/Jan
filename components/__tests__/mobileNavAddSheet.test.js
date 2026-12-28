@@ -44,4 +44,16 @@ describe('FASE SE: un solo «+» con cuatro acciones', () => {
     expect(calls).toEqual(['direct'])
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0)
   })
+
+  it('Completar información vive en la hoja de Agregar, con su conteo', () => {
+    const onEnrich = jest.fn()
+    const actions = dashboardActionGroups({
+      lang: 'es', onCashFlow: () => {}, onAddAccount: () => {}, onSell: () => {}, onTransfer: () => {},
+    }).record
+    render(<MobileNav lang="es" onAdd={() => {}} addActions={actions} onImport={() => {}} onExport={() => {}} onShare={() => {}} onSettings={() => {}} onEnrich={onEnrich} enrichGapCount={4} />)
+    fireEvent.click(screen.getByLabelText('Agregar'))
+    expect(screen.getByRole('menuitem', { name: /Completar información/ }).textContent).toMatch(/4/)
+    fireEvent.click(screen.getByRole('menuitem', { name: /Completar información/ }))
+    expect(onEnrich).toHaveBeenCalledTimes(1)
+  })
 })

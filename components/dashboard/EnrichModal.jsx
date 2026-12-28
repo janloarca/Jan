@@ -1,47 +1,50 @@
 'use client'
 
-// "Completar información" — the door into enriching what the app knows.
+// "Completar información" — the only door for missing account data.
 //
-// This used to be a line of small print under the YTD figure on the net worth
-// card ("para un retorno más preciso, agrega tus depósitos y retiros"), which
-// is the worst possible place for it: it nags from inside the headline number
-// and offers exactly one narrow fix. It now lives behind the same "Nuevo"
-// button as every other way of getting data in, and it asks the only question
-// that matters first: do you already know which account needs work, or do you
-// want Chispu to tell you.
+// Patrimonio no longer shows the pending-count notice or the suggestions card.
+// This panel opens from Nuevo / Agregar and lists what is missing, with a
+// one-tap fix, plus the older paths (guided walk, pick an account, broker
+// checklist, review every account).
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { readDismissed, DISMISS_EVENT } from '@/lib/suggestionDismissals'
 import { useEscClose } from '@/hooks/useEscClose'
-import { Search, Sparkles, ChevronRight, ListChecks, ListOrdered, Building2 } from 'lucide-react'
+import { Search, ChevronRight, Building2, ListChecks } from 'lucide-react'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { getItemValue, formatCurrency } from './utils'
+import ChispuSuggestions from './ChispuSuggestions'
 
 export default function EnrichModal({
   items = [], findings = [], lang = 'es', onClose,
   onPickAccount, onPickInstitution, onGuided, contributionWarning = false,
   onBrokerChecklist, hasBroker = false, pendingCount = null,
+  globalScore = 100, onEditItem, onOpenCashflow, onOpenReview, onOpenLiquidYield,
+  onConfirmDistinct, onApplySuggestion, onDismissed, onReviewAll, convert = null,
 }) {
   useEscClose(onClose)
   const t = (es, en) => (lang === 'es' ? es : en)
   const trapRef = useFocusTrap()
-  const [mode, setMode] = useState(null) // null = chooser, 'pick' = institution/account list
+  const [mode, setMode] = useState('home') // home | pick
   const [query, setQuery] = useState('')
+
+  const [dismissed, setDismissed] = useState(() => readDismissed())
+  useEffect(() => {
+    const sync = () => setDismissed(readDismissed())
+    sync()
+    window.addEventListener(DISMISS_EVENT, sync)
+    return () => window.removeEventListener(DISMISS_EVENT, sync)
+  }, [])
 
   const gapsByItem = useMemo(() => {
     const m = new Map()
     for (const f of findings) {
-      if (!f.itemId) continue
+      if (!f.itemId || dismissed.has(f.id)) continue
       m.set(f.itemId, (m.get(f.itemId) || 0) + 1)
     }
     return m
-  }, [findings])
+  }, [findings, dismissed])
 
-  // Grouped by institution, not by account: a broker/bank is usually where the
-  // gap actually lives (one missing statement affects every position under
-  // it), so fixing "IDC" as a unit beats clicking into VITALI, then Fondo
-  // Líquido, then whatever else IDC holds, one at a time. Institutions with
-  // gaps first, then by total value, so the one that moves your number most
-  // is never buried.
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase()
     const byInst = new Map()
@@ -63,98 +66,83 @@ export default function EnrichModal({
   const [openGroup, setOpenGroup] = useState(null)
 
   const withGaps = useMemo(() => items.filter((it) => gapsByItem.get(it.id)).length, [items, gapsByItem])
-  // Si el tablero pasa su conteo de pendientes, es el MISMO que dice el header y
-  // la card de sugerencias (menos los descartados). Antes esto contaba cuentas
-  // con huecos (28) mientras el header contaba hallazgos (31).
   const guidedCount = pendingCount != null ? pendingCount : withGaps + (contributionWarning ? 1 : 0)
+  const pendingLabel = guidedCount === 1
+    ? t('1 dato por completar', '1 detail to complete')
+    : t(`${guidedCount} datos por completar`, `${guidedCount} details to complete`)
+
+  const closeThen = (fn) => (...args) => {
+    onClose && onClose()
+    fn && fn(...args)
+  }
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div ref={trapRef} className="modal-anim rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden"
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={onClose}>
+      <div ref={trapRef} role="dialog" aria-modal="true" aria-labelledby="enrich-modal-title"
+        className="modal-anim rounded-2xl w-full max-w-lg max-h-[min(88dvh,calc(100dvh-2rem))] flex flex-col overflow-hidden"
         style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--card-border)', boxShadow: 'var(--shadow-modal)' }}
         onClick={(e) => e.stopPropagation()}>
 
-        <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-3">
+        <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
+            <h2 id="enrich-modal-title" className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
               {mode === 'pick' ? t('¿Cuál cuenta?', 'Which account?') : t('Completar información', 'Complete your data')}
             </h2>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
               {mode === 'pick'
                 ? t('Las que tienen huecos van primero.', 'The ones with gaps come first.')
-                : t('Mientras más completo, más real es tu rendimiento.', 'The more complete it is, the more real your return.')}
+                : guidedCount > 0
+                  ? pendingLabel
+                  : t('Mientras más completo, más real es tu rendimiento.', 'The more complete it is, the more real your return.')}
             </p>
           </div>
-          <button onClick={onClose} aria-label={t('Cerrar', 'Close')}
-            className="text-xl leading-none shrink-0" style={{ color: 'var(--text-muted)' }}>&times;</button>
+          <button type="button" onClick={onClose} aria-label={t('Cerrar', 'Close')}
+            className="w-11 h-11 -mr-2 -mt-2 rounded-lg flex items-center justify-center text-xl leading-none shrink-0"
+            style={{ color: 'var(--text-muted)' }}>&times;</button>
         </div>
 
-        {mode === null && (
-          <div className="px-5 pb-5 space-y-2.5">
-            <button type="button" onClick={() => setMode('pick')}
-              className="w-full flex items-start gap-3 p-3.5 rounded-xl text-left transition-colors hover:bg-theme-elevated"
-              style={{ border: '1px solid var(--card-border)' }}>
-              <ListChecks size={18} className="mt-0.5 shrink-0" style={{ color: 'var(--accent-blue-text)' }} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-medium" style={{ color: 'var(--text-primary)' }}>
-                  {t('Una institución en específico', 'One specific institution')}
-                </span>
-                <span className="block text-micro mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  {t('Elige un banco o broker y revisa TODO lo que tiene ahí: fechas, costos, movimientos.', 'Pick a bank or broker and go through everything it holds: dates, costs, movements.')}
-                </span>
-              </span>
-              <ChevronRight size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-            </button>
+        {mode === 'home' && (
+          <div className="px-5 pb-4 overflow-y-auto overscroll-contain min-h-0">
+            <ChispuSuggestions
+              embedded
+              findings={findings}
+              globalScore={globalScore}
+              items={items}
+              lang={lang}
+              onEditItem={onEditItem ? closeThen(onEditItem) : undefined}
+              onOpenCashflow={onOpenCashflow ? closeThen(onOpenCashflow) : undefined}
+              onOpenReview={onOpenReview ? closeThen(onOpenReview) : undefined}
+              onOpenLiquidYield={onOpenLiquidYield ? closeThen(onOpenLiquidYield) : undefined}
+              onConfirmDistinct={onConfirmDistinct}
+              onApplySuggestion={onApplySuggestion}
+              onDismissed={(ids) => { setDismissed(readDismissed()); onDismissed && onDismissed(ids) }}
+              convert={convert}
+            />
 
-            <button type="button" onClick={() => { onClose(); onGuided && onGuided() }}
-              className="w-full flex items-start gap-3 p-3.5 rounded-xl text-left transition-colors hover:bg-theme-elevated"
-              style={{ border: '1px solid var(--card-border)' }}>
-              <Sparkles size={18} className="mt-0.5 shrink-0" style={{ color: 'var(--accent-blue-text)' }} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-medium" style={{ color: 'var(--text-primary)' }}>
-                  {t('Que Chispu me vaya recomendando', 'Let Chispu guide me')}
-                </span>
-                <span className="block text-micro mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  {guidedCount > 0
-                    ? t(`Encontró ${guidedCount} ${guidedCount === 1 ? 'hueco' : 'huecos'}. Te lleva por ellos, del que más pesa al que menos.`,
-                        `Found ${guidedCount} ${guidedCount === 1 ? 'gap' : 'gaps'}. It walks you through them, heaviest first.`)
-                    : t('Revisa tus cuentas una por una y te dice qué le falta a cada una.', 'Goes account by account and tells you what each one is missing.')}
-                </span>
-              </span>
-              {guidedCount > 0 && (
-                <span className="shrink-0 text-[11px] font-mono px-1.5 py-0.5 rounded-full"
-                  style={{ backgroundColor: 'var(--alert-warn-bg)', color: 'var(--alert-warn-icon)' }}>
-                  {guidedCount}
-                </span>
+            <div className="mt-3 pt-3 flex flex-col gap-1" style={{ borderTop: '1px solid var(--card-border)' }}>
+              {guidedCount > 0 && onGuided && (
+                <button type="button" onClick={() => { onClose(); onGuided() }}
+                  className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                  {t('Recorrer cuenta por cuenta', 'Walk through account by account')}
+                </button>
               )}
-            </button>
-
-            {/* The two doors that only make sense once a broker is connected:
-                a Flex Query stops at 365 days, so anything older is either
-                transcribed by quarter or leaned on via the broker's own
-                percentages. Hidden entirely when there is no broker, since
-                neither has anything to attach to. */}
-            {/* One door, not two: "transcribir por trimestre" and "copiar
-                retornos" are steps 3 and 4 of the SAME numbered checklist
-                (lib/brokerCompletion.js), which also shows what is already
-                done. Splitting them here just meant re-explaining the same
-                365-day limit twice. */}
-            {hasBroker && onBrokerChecklist && (
-              <button type="button" onClick={() => { onClose(); onBrokerChecklist() }}
-                className="w-full flex items-start gap-3 p-3.5 rounded-xl text-left transition-colors hover:bg-theme-elevated"
-                style={{ border: '1px solid var(--card-border)' }}>
-                <ListOrdered size={18} className="mt-0.5 shrink-0" style={{ color: 'var(--accent-blue-text)' }} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-body font-medium" style={{ color: 'var(--text-primary)' }}>
-                    {t('Llevar tu broker al 100%', 'Get your broker to 100%')}
-                  </span>
-                  <span className="block text-micro mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {t('Tu broker solo exporta ~12 meses: los pasos para completar lo de antes.', 'Your broker only exports ~12 months: the steps to fill in what came before.')}
-                  </span>
-                </span>
-                <ChevronRight size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+              <button type="button" onClick={() => setMode('pick')}
+                className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                {t('Elegir una institución', 'Choose an institution')}
               </button>
-            )}
+              {onReviewAll && (
+                <button type="button" onClick={() => { onClose(); onReviewAll() }}
+                  className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                  {t('Revisar todas las cuentas', 'Review every account')}
+                </button>
+              )}
+              {hasBroker && onBrokerChecklist && (
+                <button type="button" onClick={() => { onClose(); onBrokerChecklist() }}
+                  className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                  {t('Llevar tu broker al 100%', 'Get your broker to 100%')}
+                </button>
+              )}
+            </div>
 
             {contributionWarning && (
               <p className="text-micro pt-1" style={{ color: 'var(--text-muted)' }}>
@@ -168,7 +156,7 @@ export default function EnrichModal({
         {mode === 'pick' && (
           <>
             <div className="px-5 pb-3">
-              <div className="flex items-center gap-2 px-3 h-9 rounded-lg"
+              <div className="flex items-center gap-2 px-3 h-11 rounded-lg"
                 style={{ backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--card-border)' }}>
                 <Search size={14} style={{ color: 'var(--text-muted)' }} />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus
@@ -188,7 +176,7 @@ export default function EnrichModal({
                 return (
                   <div key={g.name} className="mb-1">
                     <button type="button" onClick={() => setOpenGroup(isOpen ? null : g.name)}
-                      className="w-full flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-lg text-left transition-colors hover:bg-theme-elevated">
+                      className="w-full flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-lg text-left transition-colors hover:bg-theme-elevated min-h-[44px]">
                       <span className="min-w-0 flex items-center gap-2">
                         <Building2 size={15} className="shrink-0" style={{ color: 'var(--text-muted)' }} />
                         <span className="min-w-0">
@@ -205,7 +193,7 @@ export default function EnrichModal({
                             {g.gaps}
                           </span>
                         )}
-                        <span className="text-body font-mono tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="text-body font-mono tabular-nums privacy-amount" style={{ color: 'var(--text-secondary)' }}>
                           {formatCurrency(g.total)}
                         </span>
                         <ChevronRight size={14} className={isOpen ? 'rotate-90 transition-transform' : 'transition-transform'} style={{ color: 'var(--text-muted)' }} />
@@ -215,7 +203,7 @@ export default function EnrichModal({
                       <div className="pl-6 pb-1.5 space-y-0.5">
                         {onPickInstitution && g.items.length > 1 && (
                           <button type="button" onClick={() => { onClose(); onPickInstitution(g.name, g.items) }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left transition-colors hover:bg-theme-elevated"
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left transition-colors hover:bg-theme-elevated min-h-[44px]"
                             style={{ color: 'var(--accent-blue-text)' }}>
                             <ListChecks size={14} className="shrink-0" />
                             <span className="text-micro font-medium">
@@ -228,7 +216,7 @@ export default function EnrichModal({
                           return (
                             <button key={it.id} type="button"
                               onClick={() => { onClose(); onPickAccount && onPickAccount(it) }}
-                              className="w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg text-left transition-colors hover:bg-theme-elevated">
+                              className="w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg text-left transition-colors hover:bg-theme-elevated min-h-[44px]">
                               <span className="min-w-0 text-body truncate" style={{ color: 'var(--text-secondary)' }}>
                                 {it.name || it.symbol}
                               </span>
@@ -239,7 +227,7 @@ export default function EnrichModal({
                                     {gaps}
                                   </span>
                                 )}
-                                <span className="text-micro font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                                <span className="text-micro font-mono tabular-nums privacy-amount" style={{ color: 'var(--text-muted)' }}>
                                   {formatCurrency(getItemValue(it))}
                                 </span>
                               </span>
@@ -253,8 +241,8 @@ export default function EnrichModal({
               })}
             </div>
             <div className="px-5 py-3" style={{ borderTop: '1px solid var(--card-border)' }}>
-              <button type="button" onClick={() => setMode(null)}
-                className="text-body" style={{ color: 'var(--accent-blue-text)' }}>
+              <button type="button" onClick={() => setMode('home')}
+                className="text-body min-h-[44px]" style={{ color: 'var(--accent-blue-text)' }}>
                 {t('Volver', 'Back')}
               </button>
             </div>
