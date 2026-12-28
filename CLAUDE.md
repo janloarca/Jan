@@ -47,6 +47,8 @@ merge, igual que siempre.
 
 ## Pendientes
 
+- [x] **Resumen de Patrimonio menos saturado (28 dic 2026).** Pedido de Jan con capturas: la cifra y el selector de moneda se quedan; HOY y YTD van en una línea, solo con el porcentaje, y cada uno abre una hoja (abajo en el teléfono, modal desde sm). Composición pasa a su propia card. Disponible queda al pie del hero. Los movimientos del último cierre salen del resumen: tocar HOY muestra ganadores y perdedores. Tocar YTD abre el desglose por cuenta; transferencias, arranque del año (solo activos), valor inicial y notas de estimado viven detrás de la i. El arranque sigue calculándose y queda oculto en el resumen, no borrado. En escritorio (lg) patrimonio y composición van lado a lado, la leyenda de composición en una columna, y el detalle de HOY pone ganadores y perdedores en dos columnas. El teléfono no cambia. Cero cambio de cálculo. `npx jest` y `npm run build` en verde.
+
 - [x] **Landing corta bilingüe (27 dic 2026).** La página pública pasa al diseño mínimo aprobado: selector EN | ES, hero, cuatro modos de una línea, una línea de privacidad y pie. El idioma elegido se guarda en `chispudo-lang` y el login lo lee. Español en tú, no voseo. Colores de la tarjeta en la paleta cálida.
 
 - [x] **Restos chicos de la identidad anterior (27 dic 2026).** OG, correos, login, landing, loader/pull-to-refresh, fallbacks de modales/error, manifest maskable, plurales y rótulos de subtipo. Sin tocar lógica de negocio. El manual `brand/` queda como archivo histórico del rayo.

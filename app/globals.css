@@ -669,6 +669,16 @@ html[data-ptr="on"] body {
 .ytd-disclosure[data-open="true"] { grid-template-rows: 1fr; }
 .ytd-disclosure > * { overflow: hidden; min-height: 0; }
 
+/* Hoja de detalle del patrimonio: en el teléfono sube desde abajo, a todo
+   el ancho; desde sm es el modal centrado de siempre. */
+@media (max-width: 639px) {
+  .detail-sheet-panel.modal-glass {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    max-width: none;
+  }
+}
+
 /* ─── EL SISTEMA DE CARDS ──────────────────────────────────────────────────
    `.card` es el tratamiento canónico. Antes convivían CUATRO: .card-glass,
    .card-primary, .card-hero, y un patrón escrito a mano sin ninguna clase

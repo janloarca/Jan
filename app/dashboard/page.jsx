@@ -86,7 +86,6 @@ const GuidedSetup = dynamic(() => import('@/components/dashboard/GuidedSetup'))
 const CommandPalette = dynamic(() => import('@/components/dashboard/CommandPalette'))
 // FASE SB (A5): fuera del JS inicial del tablero: modales, la barra del viaje
 // de IBKR y las cards que viven debajo del patrimonio cargan aparte.
-const YtdBreakdownSection = dynamic(() => import('@/components/dashboard/YtdBreakdownSection'))
 const CalibrateReturnModal = dynamic(() => import('@/components/dashboard/CalibrateReturnModal'), { loading: () => <ModalSkeleton /> })
 const IBKRJourneyBar = dynamic(() => import('@/components/dashboard/IBKRJourneyBar'))
 const AnalysisTabs = dynamic(() => import('@/components/dashboard/AnalysisTabs'), { loading: () => <SkeletonCard /> })
@@ -202,11 +201,6 @@ export default function DashboardPage() {
   const [activePortfolio, setActivePortfolio] = useState('__all__')
   const [activeEntity, setActiveEntity] = useState('__all__')
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false)
-  // FASE OZ: el desglose del YTD se abre desde NetWorthCard y se renderiza como
-  // sección hermana de la fila superior. El estado vive acá porque las dos
-  // superficies (el CTA y la región) son hijas distintas del mismo grid.
-  const [ytdBreakdownOpen, setYtdBreakdownOpen] = useState(false)
-  const toggleYtdBreakdown = useCallback(() => setYtdBreakdownOpen((v) => !v), [])
   const [showReview, setShowReview] = useState(false)
   // Review wizard targeting: an item id to open on, whether to walk only the
   // accounts with gaps ("let Chispu recommend"), or narrow the whole wizard to
@@ -1722,12 +1716,9 @@ export default function DashboardPage() {
         {/* ═══ RESUMEN ═══ */}
         {portfolioItems.length > 0 && <>
         <ErrorBoundary lang={lang}>
-        {/* Rediseño, sección 1 (hero). El patrimonio es la pieza dominante del
-            tablero: ocupa su propia fila de ancho completo, con la composición
-            y los movimientos del día adentro (la card los reparte en dos
-            columnas desde lg). El desglose del YTD va JUSTO debajo, porque es
-            la card que tiene su CTA, y la gráfica después. Cero cambio de
-            cálculo: las mismas props, los mismos componentes. */}
+        {/* El patrimonio es la pieza dominante: cifra, moneda, HOY y YTD en
+            una línea. Composición va en su propia card. HOY y YTD abren hojas
+            de detalle. Cero cambio de cálculo. */}
         <div className="stagger-1 grid grid-cols-1 gap-4 sm:gap-6">
           <CardBoundary id="OL-01">
             {/* Mientras llegan precios, tasas o el ancla del año, las cifras son
@@ -1758,28 +1749,16 @@ export default function DashboardPage() {
               dailyChange={dailyChange} convert={convert}
               lang={lang} netContributions={netContributions} cashTotal={cashTotal} snapshots={augmentedSnapshots} items={portfolioItems}
               ytdCalibrated={ytdCalibrated} ytdBreakdown={ytdBreakdown} ytdBreakdownReason={ytdBreakdownReason}
+              ytdBreakdownDetail={ytdBreakdownDetail} ytdDegradedAccounts={ytdDegradedAccounts}
+              ytdStartLate={ytdStartLate} ytdCalIgnored={ytdCalIgnored}
               ytdAnchorIgnored={ytdAnchorIgnored}
               ytdStartValue={ytdStartValue} ytdStartTs={ytdStartTs} ytdStartSrc={ytdStartSrc} ytdStartMissingLate={ytdStartMissingLate}
               pricesUpdate={pricesUpdate}
               scopedView={scopedView}
-              ytdBreakdownOpen={ytdBreakdownOpen} onToggleYtdBreakdown={toggleYtdBreakdown}
             />
             )
             )}
           </CardBoundary>
-
-          {/* ⛔ FASE OZ. El desglose del YTD es HERMANO de la card del patrimonio
-              (col-span-full), nunca hijo de NetWorthCard: abrirlo despliega una
-              fila nueva debajo y la card conserva su alto. Solo se monta cuando
-              hay algo que mostrar, que es la misma condición con la que la card
-              ofrece el CTA. */}
-          {returnYTD != null && isFinite(returnYTD) && ((ytdBreakdown && ytdBreakdown.groups.length > 0) || !!ytdBreakdownReason) && (
-            <YtdBreakdownSection
-              open={ytdBreakdownOpen} onClose={() => setYtdBreakdownOpen(false)} lang={lang}
-              ytdChange={ytdChange} ytdBreakdown={ytdBreakdown} ytdBreakdownReason={ytdBreakdownReason} ytdBreakdownDetail={ytdBreakdownDetail}
-              ytdDegradedAccounts={ytdDegradedAccounts} ytdStartValue={ytdStartValue} ytdStartTs={ytdStartTs} ytdStartSrc={ytdStartSrc} ytdStartLate={ytdStartLate} ytdCalIgnored={ytdCalIgnored}
-            />
-          )}
 
           {QUICK_ACTIONS_CARD_ENABLED && <CardBoundary id="ACT-01-M" className="lg:hidden">{quickActions}</CardBoundary>}
 
