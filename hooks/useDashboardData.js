@@ -7,7 +7,7 @@ import { useBenchmark } from './useBenchmark'
 import { useTabCoordination } from './useTabCoordination'
 import { authFetch, safeJson } from '@/lib/authFetch'
 import { accountsUSDFromBreakdown, anchorAccountsUSD, lateItemsStart, persistedLateStart, lateStartToPersist } from '@/lib/ytdAnchor'
-import { setBaseCurrency, setLang as setUtilsLang, computeModifiedDietz, getItemValue, getTypeCategory, getInvestmentClass, isExcludedFromNetWorth, isBankLike, computeDayChange, augmentSnapshots, projectItemAnnualIncome, findYearStartAnchor, anchorMissesLateItems, lateItemsOf, findMonthStartAnchor, anchorStartTs, flowsAfterAnchor, computeScopedReturns, shouldHoldFlat, combineAccountCalibrations, accountKeyOfItem, BROKER_NAV_SOURCES, heldFlatAccountValueUSD, isMarketPriced, effectiveAcqTs, entryFeeAddbacks, getEffectiveYield, isPerShareIncome } from '@/components/dashboard/utils'
+import { setBaseCurrency, setLang as setUtilsLang, computeModifiedDietz, getItemValue, getTypeCategory, getInvestmentClass, isExcludedFromNetWorth, isBankLike, countsTowardAvailableCash, computeDayChange, augmentSnapshots, projectItemAnnualIncome, findYearStartAnchor, anchorMissesLateItems, lateItemsOf, findMonthStartAnchor, anchorStartTs, flowsAfterAnchor, computeScopedReturns, shouldHoldFlat, combineAccountCalibrations, accountKeyOfItem, BROKER_NAV_SOURCES, heldFlatAccountValueUSD, isMarketPriced, effectiveAcqTs, entryFeeAddbacks, getEffectiveYield, isPerShareIncome } from '@/components/dashboard/utils'
 import { buildHistoryRequestBody, buildHistoryItemsPayload } from '@/lib/historyPayload'
 import { scopeTagFor, tagForScope } from '@/lib/scopeTag'
 import { isReinvestedDividend, reinvestIndex } from '@/lib/dividendCash'
@@ -3675,7 +3675,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
 
   const cashTotal = useMemo(() => {
     return portfolioItems
-      .filter((it) => isBankLike(it))
+      .filter((it) => countsTowardAvailableCash(it))
       .reduce((s, it) => s + getItemValue(it), 0)
   }, [portfolioItems])
 

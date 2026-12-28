@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import dynamic from 'next/dynamic'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import AnimatedNumber from '@/components/ui/AnimatedNumber'
-import { formatCurrency, formatDate, formatShortDate, getBaseCurrency, getItemValue, isExcludedFromNetWorth } from './utils'
+import { formatCurrency, formatDate, formatShortDate, getBaseCurrency, getItemValue, isBankLike, isExcludedFromNetWorth } from './utils'
 import { InfoTip } from '../ui/Tooltip'
 import { computeDayMovers } from '@/lib/dayMovers'
 import { startKindOf } from '@/lib/ytdAnchor'
@@ -32,6 +32,7 @@ export default function NetWorthCard({
   ytdBreakdownDetail = null, ytdDegradedAccounts = null, ytdStartLate = 0, ytdCalIgnored = 0,
   ytdAnchorIgnored = 0, ytdStartValue = null, ytdStartTs = null, ytdStartSrc = null,
   ytdStartMissingLate = 0, pricesUpdate = null, scopedView = false, updating = false,
+  onSetIlliquid = null,
 }) {
   const hasYTD = returnYTD != null && isFinite(returnYTD)
   const displayReturn = hasYTD ? returnYTD : (returnSinceStart != null && isFinite(returnSinceStart) ? returnSinceStart : null)
@@ -233,7 +234,7 @@ export default function NetWorthCard({
           </p>
         )}
 
-        {cashTotal != null && cashTotal > 0 && (
+        {((cashTotal != null && cashTotal > 0) || (items || []).some((it) => isBankLike(it) && it.isIlliquid)) && (
           <button
             type="button"
             onClick={() => { setDayOpen(false); setYtdOpen(false); setCashOpen(true) }}
@@ -298,6 +299,7 @@ export default function NetWorthCard({
         cashTotal={cashTotal}
         cv={cv}
         displayCur={displayCur}
+        onSetIlliquid={onSetIlliquid}
       />
     </>
   )

@@ -889,6 +889,22 @@ export function isBankLike(item) {
   return /bank|banco|cash|saving|checking|cuenta|ahorro|efectivo/i.test(item?.type || '')
 }
 
+// Disponible cuenta las mismas cuentas de efectivo, salvo las que el usuario
+// marcó ilíquidas. El patrimonio no usa esta regla: una cuenta ilíquida sigue
+// sumando con su valor de siempre.
+export function countsTowardAvailableCash(item) {
+  return isBankLike(item) && item?.isIlliquid !== true
+}
+
+// Marcar ilíquido no puede cambiar el valor: si ya hay una valuación manual
+// distinta, getItemPrice pasaría a usarla y el patrimonio se movería.
+export function illiquidToggleKeepsValue(item, nextIlliquid) {
+  if (!item) return false
+  const before = getItemValue(item)
+  const after = getItemValue({ ...item, isIlliquid: !!nextIlliquid })
+  return Math.abs(before - after) < 0.005
+}
+
 // The mirror image of getDividendIncomeByItem: income keyed by the account that
 // RECEIVED it, not the asset that produced it.
 //
