@@ -3,13 +3,16 @@
 import usePersistedState from '@/hooks/usePersistedState'
 import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, X } from 'lucide-react'
-
-// Lista de huecos de datos, con un arreglo de un toque por hallazgo.
-// Vive dentro de "Completar información" (menú Nuevo / Agregar): el tablero
-// de Patrimonio ya no la monta. Los descartes siguen en localStorage por id
-// estable (code:itemId); un hallazgo resuelto deja de generarse solo.
-
+import CountrySelect from '@/components/ui/CountrySelect'
+import { ASSET_COUNTRY_OPTIONS, industryOptions, INVESTMENT_STYLE_LABELS } from '@/components/dashboard/utils'
+import { currencyOptions } from '@/lib/currencies'
 import { readDismissed, writeDismissed, DISMISS_EVENT } from '@/lib/suggestionDismissals'
+import {
+  inlineFieldOf, patchForInlineField, sortFindingsBySeverity, suggestionActionLabel,
+} from '@/lib/completeDataFields'
+
+// Lista de huecos de datos. Vive dentro de Completar información.
+// Los descartes siguen en localStorage por id estable (code:itemId).
 
 const SEV_LABEL = {
   high: { es: 'Importante', en: 'Important' },
@@ -17,11 +20,14 @@ const SEV_LABEL = {
   low: { es: 'Informativa', en: 'Informational' },
 }
 
-const SEV_TONE = {
-  high: { color: 'var(--alert-error-icon)', backgroundColor: 'var(--alert-error-bg)' },
-  medium: { color: 'var(--alert-warn-icon)', backgroundColor: 'var(--alert-warn-bg)' },
-  low: { color: 'var(--text-muted)', backgroundColor: 'var(--bg-subtle)' },
+const SEV_DOT = {
+  high: 'var(--alert-error-icon)',
+  medium: 'var(--alert-warn-icon)',
+  low: 'var(--text-muted)',
 }
+
+const inputCls = 'w-full h-11 px-3 rounded-lg text-base outline-none'
+const inputStyle = { backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--card-border)', color: 'var(--text-primary)' }
 
 export default function ChispuSuggestions({
   findings = [], globalScore = 100, lang = 'es', onEditItem, onOpenCashflow, onOpenReview,
@@ -34,6 +40,10 @@ export default function ChispuSuggestions({
   const [folded, setFolded] = usePersistedState('card-suggestions-folded', false)
   const [applied, setApplied] = useState(() => new Set())
   const [applyFailed, setApplyFailed] = useState(() => new Set())
+  const [editingId, setEditingId] = useState(null)
+  const [draft, setDraft] = useState('')
+  const [customStyle, setCustomStyle] = useState('')
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     const sync = () => setDismissed(readDismissed())
@@ -41,15 +51,21 @@ export default function ChispuSuggestions({
     return () => window.removeEventListener(DISMISS_EVENT, sync)
   }, [])
 
-  const applySuggestion = async (f) => {
-    if (!f.suggestion || !f.itemId || !onApplySuggestion) return
+  const applyPatch = async (f, patch) => {
+    if (!f.itemId || !patch || !onApplySuggestion) return
     setApplyFailed((p) => { const n = new Set(p); n.delete(f.id); return n })
     try {
-      await onApplySuggestion(f.itemId, f.suggestion.patch)
+      await onApplySuggestion(f.itemId, patch)
       setApplied((p) => new Set(p).add(f.id))
+      setEditingId(null)
     } catch {
       setApplyFailed((p) => new Set(p).add(f.id))
     }
+  }
+
+  const applySuggestion = async (f) => {
+    if (!f.suggestion) return
+    await applyPatch(f, f.suggestion.patch)
   }
 
   const visible = useMemo(() => findings.filter((f) => !dismissed.has(f.id)), [findings, dismissed])
@@ -61,7 +77,7 @@ export default function ChispuSuggestions({
       if (g) g._ids.push(f.id)
       else map.set(key, { ...f, _ids: [f.id] })
     }
-    return [...map.values()]
+    return sortFindingsBySeverity([...map.values()])
   }, [visible])
   const shown = embedded || expanded ? grouped : grouped.slice(0, 3)
   const dismissedCount = findings.length - visible.length
@@ -70,7 +86,7 @@ export default function ChispuSuggestions({
   if (findings.length === 0) {
     if (items.length === 0) return null
     return (
-      <div className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm"
+      <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm"
         style={{ backgroundColor: 'var(--alert-success-bg)', border: '1px solid var(--alert-success-border)', color: 'var(--accent-green)' }}>
         <Check size={16} className="shrink-0" />
         {t('Tus datos están completos: no hay huecos por llenar.', 'Your data is complete: there are no gaps to fill.')}
@@ -95,7 +111,7 @@ export default function ChispuSuggestions({
 
   if (visible.length === 0) {
     return (
-      <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-sm"
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm"
         style={{ border: '1px solid var(--card-border)', color: 'var(--text-muted)' }}>
         <span>{t(`Descartaste ${dismissedCount} sugerencia${dismissedCount === 1 ? '' : 's'} de datos.`, `You dismissed ${dismissedCount} data suggestion${dismissedCount === 1 ? '' : 's'}.`)}</span>
         <button type="button" onClick={restoreDismissed} className="underline shrink-0 min-h-[44px]" style={{ color: 'var(--accent-blue-text)' }}>
@@ -106,13 +122,28 @@ export default function ChispuSuggestions({
   }
 
   const actionLabel = (f) => {
+    const inline = inlineFieldOf(f)
+    if (inline && (f._ids?.length || 1) === 1 && onApplySuggestion) return inline[lang === 'es' ? 'es' : 'en']
     if (f.action?.kind === 'cashflow') return t('Capturar historia', 'Add history')
     if (f.action?.kind === 'review') return t('Revisar', 'Review')
     if (f.action?.kind === 'liquid-yield') return t('Ver el desglose', 'See the breakdown')
-    return t('Completar', 'Complete')
+    if (f.action?.field === 'incomeConfig') return t('Configurar ingreso', 'Set up income')
+    if (f.action?.field === 'incomeMonths') return t('Poner calendario', 'Set schedule')
+    if (f.action?.field === 'incomeDestination') return t('Elegir cuenta destino', 'Choose destination')
+    if (f.action?.field === 'linkedDebtId') return t('Vincular deuda', 'Link debt')
+    if (f.action?.field === 'currentValue') return t('Actualizar valor', 'Update value')
+    if (f.action?.field === 'movements') return t('Revisar movimientos', 'Review movements')
+    return t('Abrir editor', 'Open editor')
   }
 
   const runAction = (f) => {
+    const inline = inlineFieldOf(f)
+    if (embedded && inline && (f._ids?.length || 1) === 1 && onApplySuggestion) {
+      setEditingId(f.id)
+      setDraft('')
+      setCustomStyle('')
+      return
+    }
     const item = f.itemId ? items.find((it) => it.id === f.itemId) : null
     if (f.action?.kind === 'cashflow' && onOpenCashflow) {
       onOpenCashflow(f.action.prefill || (f.itemId ? { flowType: 'DEPOSIT', origin: 'external', linkedId: f.itemId, alreadyReflected: true } : {}))
@@ -125,11 +156,18 @@ export default function ChispuSuggestions({
     }
   }
 
-  const scoreColor = globalScore >= 85 ? 'var(--accent-green)' : globalScore >= 60 ? 'var(--accent-orange)' : 'var(--alert-error-icon)'
-  const itemName = (f) => {
-    const item = f.itemId ? items.find((it) => it.id === f.itemId) : null
-    return item ? (item.name || item.symbol) : null
+  const saveInline = async (f) => {
+    const field = f.action?.field
+    const value = field === 'investmentStyle' && draft === 'custom' ? customStyle.trim() : draft
+    const patch = field === 'investmentStyle' && draft === 'custom'
+      ? (customStyle.trim() ? { investmentStyle: 'custom', investmentStyleCustom: customStyle.trim() } : null)
+      : patchForInlineField(field, value)
+    if (!patch) return
+    setSaving(true)
+    try { await applyPatch(f, patch) } finally { setSaving(false) }
   }
+
+  const scoreColor = globalScore >= 85 ? 'var(--accent-green)' : globalScore >= 60 ? 'var(--accent-orange)' : 'var(--alert-error-icon)'
 
   return (
     <div className={embedded ? '' : 'card p-4 sm:p-5'}>
@@ -145,90 +183,152 @@ export default function ChispuSuggestions({
             <span className="sr-only">{isFolded ? t('Mostrar', 'Show') : t('Plegar', 'Collapse')}</span>
           </button>
           <span className="text-xs px-2 py-1 rounded-full font-medium"
-            style={{ color: scoreColor, backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)' }}
-            title={t('El porcentaje pesa cada cuenta por su saldo, así que una cuenta chica con huecos casi no lo mueve. El conteo de al lado dice cuántos huecos hay, sin importar el tamaño de la cuenta.', 'The percentage weighs each account by its balance, so a small account with gaps barely moves it. The count next to it says how many gaps there are, regardless of account size.')}>
+            style={{ color: scoreColor, backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)' }}>
             {t('Campos completos', 'Fields complete')} {globalScore}% · {visible.length} {t(visible.length === 1 ? 'pendiente' : 'pendientes', visible.length === 1 ? 'gap' : 'gaps')}
           </span>
         </div>
       )}
 
       {!isFolded && (<div id="chispu-suggestions-body">
-      <div className="space-y-2.5">
+      <ul className={embedded ? 'divide-y' : 'space-y-2.5'} style={embedded ? { borderColor: 'var(--card-border)' } : undefined}>
         {shown.map((f) => {
-          const name = itemName(f)
+          const inline = inlineFieldOf(f)
+          const canInline = embedded && inline && (f._ids?.length || 1) === 1 && onApplySuggestion && !applied.has(f.id)
+          const isEditing = canInline && editingId === f.id
           return (
-          <div key={f.id} className="rounded-xl border p-3 sm:p-3.5"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--card-border)' }}>
-            <div className="flex items-start justify-between gap-2">
+          <li key={f.id} className={embedded ? 'py-3' : 'rounded-xl border p-3'}
+            style={embedded ? { borderColor: 'var(--card-border)' } : { backgroundColor: 'var(--bg-surface)', borderColor: 'var(--card-border)' }}>
+            <div className="flex items-start gap-2.5">
+              <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: SEV_DOT[f.severity] || SEV_DOT.low }}
+                title={SEV_LABEL[f.severity]?.[lang === 'es' ? 'es' : 'en']} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                  <span className="inline-block text-[10px] px-1.5 py-0.5 rounded-full font-medium"
-                    style={SEV_TONE[f.severity] || SEV_TONE.low}>
-                    {SEV_LABEL[f.severity]?.[lang === 'es' ? 'es' : 'en'] || SEV_LABEL.low[lang === 'es' ? 'es' : 'en']}
-                  </span>
-                  {name && (
-                    <span className="text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>{name}</span>
-                  )}
-                  {f._ids?.length > 1 && (
-                    <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>×{f._ids.length}</span>
-                  )}
-                </div>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                <p className="text-sm leading-snug" style={{ color: 'var(--text-primary)' }}>
                   {lang === 'es' ? f.textEs : f.textEn}
+                  {f._ids?.length > 1 && (
+                    <span className="ml-1.5 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>×{f._ids.length}</span>
+                  )}
                 </p>
                 {f.suggestion && !applied.has(f.id) && (
-                  <p className="text-xs mt-1.5" style={{ color: 'var(--accent-blue-text)' }}>
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                     {lang === 'es' ? f.suggestion.textEs : f.suggestion.textEn}
                   </p>
                 )}
                 {applied.has(f.id) && (
-                  <p className="text-xs mt-1.5 flex items-center gap-1" style={{ color: 'var(--accent-green)' }}>
-                    <Check size={13} /> {t('Aplicado', 'Applied')}
+                  <p className="text-xs mt-1 flex items-center gap-1" style={{ color: 'var(--accent-green)' }}>
+                    <Check size={13} /> {t('Guardado', 'Saved')}
                   </p>
                 )}
                 {applyFailed.has(f.id) && (
-                  <p className="text-xs mt-1.5" role="alert" style={{ color: 'var(--alert-warn-icon)' }}>
-                    {t('No se pudo guardar. Toca "Usar esto" otra vez.', 'Could not save. Tap "Use this" again.')}
+                  <p className="text-xs mt-1" role="alert" style={{ color: 'var(--alert-warn-icon)' }}>
+                    {t('No se pudo guardar. Inténtalo otra vez.', 'Could not save. Try again.')}
                   </p>
+                )}
+
+                {isEditing && (
+                  <div className="mt-2 space-y-2">
+                    {inline.kind === 'country' && (
+                      <CountrySelect id={`complete-${f.id}`} value={draft} onChange={setDraft}
+                        options={ASSET_COUNTRY_OPTIONS} lang={lang}
+                        className={`${inputCls} bg-theme-card border border-glass-border`}
+                        emptyLabel={t('Elige un país', 'Choose a country')} />
+                    )}
+                    {inline.kind === 'date' && (
+                      <input id={`complete-${f.id}`} type="date" value={draft} onChange={(e) => setDraft(e.target.value)}
+                        className={inputCls} style={inputStyle} />
+                    )}
+                    {inline.kind === 'industry' && (
+                      <select id={`complete-${f.id}`} value={draft} onChange={(e) => setDraft(e.target.value)}
+                        className={inputCls} style={inputStyle}>
+                        <option value="">{t('Elige una industria', 'Choose an industry')}</option>
+                        {industryOptions().map((o) => (
+                          <option key={o.key} value={o.key}>{lang === 'es' ? o.es : o.en}</option>
+                        ))}
+                      </select>
+                    )}
+                    {inline.kind === 'style' && (
+                      <>
+                        <select id={`complete-${f.id}`} value={draft} onChange={(e) => setDraft(e.target.value)}
+                          className={inputCls} style={inputStyle}>
+                          <option value="">{t('Elige un estilo', 'Choose a style')}</option>
+                          {Object.entries(INVESTMENT_STYLE_LABELS).map(([key, lab]) => (
+                            <option key={key} value={key}>{lang === 'es' ? lab.es : lab.en}</option>
+                          ))}
+                        </select>
+                        {draft === 'custom' && (
+                          <input value={customStyle} onChange={(e) => setCustomStyle(e.target.value)}
+                            placeholder={t('Describe el estilo', 'Describe the style')}
+                            className={inputCls} style={inputStyle} />
+                        )}
+                      </>
+                    )}
+                    {inline.kind === 'currency' && (
+                      <select id={`complete-${f.id}`} value={draft} onChange={(e) => setDraft(e.target.value)}
+                        className={inputCls} style={inputStyle}>
+                        <option value="">{t('Elige una moneda', 'Choose a currency')}</option>
+                        {currencyOptions().map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    )}
+                    {inline.kind === 'text' && (
+                      <input id={`complete-${f.id}`} value={draft} onChange={(e) => setDraft(e.target.value)}
+                        placeholder={t('Nombre de la institución', 'Institution name')}
+                        className={inputCls} style={inputStyle} />
+                    )}
+                    {inline.kind === 'number' && (
+                      <input id={`complete-${f.id}`} inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)}
+                        placeholder="0.00" className={inputCls} style={inputStyle} />
+                    )}
+                    <div className="flex items-center gap-2">
+                      <button type="button" disabled={saving} onClick={() => saveInline(f)}
+                        className="text-sm px-3 py-2 min-h-[44px] rounded-lg font-medium"
+                        style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--accent-blue)' }}>
+                        {t('Guardar', 'Save')}
+                      </button>
+                      <button type="button" onClick={() => setEditingId(null)}
+                        className="text-sm px-3 py-2 min-h-[44px]" style={{ color: 'var(--text-muted)' }}>
+                        {t('Cancelar', 'Cancel')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {!applied.has(f.id) && !isEditing && (
+                  <div className="mt-2 flex items-center gap-2 flex-wrap">
+                    {f.suggestion && onApplySuggestion && (
+                      <button type="button" onClick={() => applySuggestion(f)}
+                        className="text-sm px-3 py-1.5 min-h-[36px] rounded-lg font-medium"
+                        style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--accent-blue)' }}>
+                        {suggestionActionLabel(f, lang)}
+                      </button>
+                    )}
+                    {f.action && (
+                      <button type="button" onClick={() => runAction(f)}
+                        className="text-sm px-3 py-1.5 min-h-[36px] rounded-lg font-medium"
+                        style={{ color: 'var(--accent-blue-text)', border: '1px solid var(--card-border)' }}>
+                        {actionLabel(f)}
+                      </button>
+                    )}
+                    {f.code === 'dup-suspect' && f.action?.itemIds?.length > 1 && onConfirmDistinct && (
+                      <button type="button" onClick={() => onConfirmDistinct(f)}
+                        className="text-sm px-3 py-1.5 min-h-[36px] rounded-lg font-medium"
+                        style={{ color: 'var(--text-muted)', border: '1px solid var(--card-border)' }}>
+                        {t('No son iguales', 'Not the same')}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               <button type="button" onClick={() => dismiss(f.id, f._ids || [])} aria-label={t('Descartar sugerencia', 'Dismiss suggestion')}
-                className="shrink-0 w-11 h-11 -mr-2 -mt-2 rounded-lg flex items-center justify-center"
+                className="shrink-0 w-9 h-9 -mr-1 -mt-1 rounded-lg flex items-center justify-center"
                 style={{ color: 'var(--text-muted)' }}>
-                <X size={16} />
+                <X size={15} />
               </button>
             </div>
-            {!applied.has(f.id) && (
-              <div className="mt-3 flex items-center gap-2 flex-wrap">
-                {f.suggestion && onApplySuggestion && (
-                  <button type="button" onClick={() => applySuggestion(f)}
-                    className="text-sm px-3 py-2 min-h-[44px] rounded-lg font-medium"
-                    style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--accent-blue)' }}>
-                    {t('Usar esto', 'Use this')}
-                  </button>
-                )}
-                {f.action && (
-                  <button type="button" onClick={() => runAction(f)}
-                    className="text-sm px-3 py-2 min-h-[44px] rounded-lg font-medium"
-                    style={{ color: 'var(--accent-blue-text)', border: '1px solid var(--card-border)' }}>
-                    {actionLabel(f)}
-                  </button>
-                )}
-                {f.code === 'dup-suspect' && f.action?.itemIds?.length > 1 && onConfirmDistinct && (
-                  <button type="button" onClick={() => onConfirmDistinct(f)}
-                    className="text-sm px-3 py-2 min-h-[44px] rounded-lg font-medium"
-                    style={{ color: 'var(--text-muted)', border: '1px solid var(--card-border)' }}>
-                    {t('No son iguales', 'Not the same')}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+          </li>
           )
         })}
-      </div>
+      </ul>
 
-      <div className="mt-3 flex items-center gap-3 flex-wrap">
+      <div className="mt-2 flex items-center gap-3 flex-wrap">
         {onCompleteAll && (
           <button type="button" onClick={() => onCompleteAll()}
             className="text-sm underline min-h-[44px]" style={{ color: 'var(--accent-blue-text)' }}>

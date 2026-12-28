@@ -1,50 +1,73 @@
 /** @jest-environment jsdom */
 const React = require('react')
-const { render, screen, fireEvent } = require('@testing-library/react')
+const { render, screen, fireEvent, waitFor } = require('@testing-library/react')
 const EnrichModal = require('../EnrichModal').default
 
 beforeEach(() => { try { localStorage.clear() } catch {} })
 
 const items = [
   { id: 'aapl', name: 'Apple Demo', symbol: 'AAPL', type: 'Stock', quantity: 2, currentPrice: 100, purchasePrice: 90, currency: 'USD', institution: 'Broker Demo' },
+  { id: 'bond', name: 'Bono Demo', symbol: 'BONO-DEMO', type: 'Bond', quantity: 1, currentPrice: 1000, purchasePrice: 1000, currency: 'USD', institution: 'Broker Demo' },
 ]
 
 const findings = [
   {
-    id: 'no-country:aapl', code: 'no-country', severity: 'medium', itemId: 'aapl',
-    textEs: 'Falta el país de Apple Demo', textEn: 'Apple Demo is missing a country',
+    id: 'no-acq-date:aapl', code: 'no-acq-date', severity: 'high', itemId: 'aapl',
+    textEs: 'Apple Demo no tiene fecha de adquisición', textEn: 'Apple Demo has no acquisition date',
+    action: { kind: 'edit-item', field: 'acquisitionDate' }, suggestion: null,
+  },
+  {
+    id: 'no-country:bond', code: 'no-country', severity: 'low', itemId: 'bond',
+    textEs: 'Bono Demo no dice en qué país está', textEn: 'Bono Demo has no country',
     action: { kind: 'edit-item', field: 'assetCountry' }, suggestion: null,
   },
 ]
 
-test('abre mostrando lo que falta, sin un selector previo', () => {
-  render(<EnrichModal items={items} findings={findings} pendingCount={1} lang="es" onClose={() => {}} />)
+test('abre mostrando lo que falta, con lo importante primero', () => {
+  render(<EnrichModal items={items} findings={findings} pendingCount={2} lang="es" onClose={() => {}} onApplySuggestion={async () => {}} />)
   expect(screen.getByRole('dialog')).toBeTruthy()
-  expect(screen.getByText('Falta el país de Apple Demo')).toBeTruthy()
-  expect(screen.getByText('1 dato por completar')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Completar' })).toBeTruthy()
+  expect(screen.queryByText(/Esto es lo que falta/)).toBeNull()
+  const texts = screen.getAllByText(/Apple Demo no tiene fecha|Bono Demo no dice/).map((n) => n.textContent)
+  expect(texts[0]).toMatch(/Apple Demo/)
+  expect(screen.getByRole('button', { name: 'Poner fecha' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Elegir país' })).toBeTruthy()
 })
 
-test('en inglés dice qué falta y cómo completarlo', () => {
-  render(<EnrichModal items={items} findings={findings} pendingCount={1} lang="en" onClose={() => {}} />)
-  expect(screen.getByText('Apple Demo is missing a country')).toBeTruthy()
-  expect(screen.getByText('1 detail to complete')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Complete' })).toBeTruthy()
+test('en inglés nombra la acción de cada hueco', () => {
+  render(<EnrichModal items={items} findings={findings} pendingCount={2} lang="en" onClose={() => {}} onApplySuggestion={async () => {}} />)
+  expect(screen.getByRole('button', { name: 'Set date' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Choose country' })).toBeTruthy()
 })
 
-test('Completar cierra el panel y abre el editor en el campo del hallazgo', () => {
+test('un campo simple se llena dentro del panel', async () => {
+  const onApplySuggestion = jest.fn(async () => {})
+  const onClose = jest.fn()
+  render(<EnrichModal items={items} findings={findings} pendingCount={2} lang="es" onClose={onClose} onApplySuggestion={onApplySuggestion} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir país' }))
+  fireEvent.change(screen.getByLabelText ? screen.getByRole('combobox') : screen.getByRole('combobox'), { target: { value: 'GT' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(onApplySuggestion).toHaveBeenCalledWith('bond', { assetCountry: 'GT' }))
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+test('un hallazgo que no es un campo simple sigue abriendo el editor', () => {
   const onClose = jest.fn()
   const onEditItem = jest.fn()
-  render(<EnrichModal items={items} findings={findings} pendingCount={1} lang="es" onClose={onClose} onEditItem={onEditItem} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Completar' }))
+  const income = [{
+    id: 'income-no-dest:aapl', code: 'income-no-dest', severity: 'medium', itemId: 'aapl',
+    textEs: 'Falta la cuenta destino', textEn: 'Missing destination',
+    action: { kind: 'edit-item', field: 'incomeDestination' }, suggestion: null,
+  }]
+  render(<EnrichModal items={items} findings={income} pendingCount={1} lang="es" onClose={onClose} onEditItem={onEditItem} onApplySuggestion={async () => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir cuenta destino' }))
   expect(onClose).toHaveBeenCalled()
-  expect(onEditItem).toHaveBeenCalledWith(items[0], 'assetCountry')
+  expect(onEditItem).toHaveBeenCalledWith(items[0], 'incomeDestination')
 })
 
 test('conserva revisar todas las cuentas y elegir una institución', () => {
   const onReviewAll = jest.fn()
-  render(<EnrichModal items={items} findings={findings} pendingCount={1} lang="es" onClose={() => {}} onReviewAll={onReviewAll} />)
-  expect(screen.getByRole('button', { name: /Una institución en específico/ })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: /Revisar todas las cuentas/ }))
+  render(<EnrichModal items={items} findings={findings} pendingCount={2} lang="es" onClose={() => {}} onReviewAll={onReviewAll} />)
+  expect(screen.getByRole('button', { name: 'Elegir una institución' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar todas las cuentas' }))
   expect(onReviewAll).toHaveBeenCalled()
 })

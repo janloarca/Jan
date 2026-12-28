@@ -51,7 +51,8 @@ describe('FASE SE: un solo «+» con cuatro acciones', () => {
       lang: 'es', onCashFlow: () => {}, onAddAccount: () => {}, onSell: () => {}, onTransfer: () => {},
     }).record
     render(<MobileNav lang="es" onAdd={() => {}} addActions={actions} onImport={() => {}} onExport={() => {}} onShare={() => {}} onSettings={() => {}} onEnrich={onEnrich} enrichGapCount={4} />)
-    fireEvent.click(screen.getByLabelText('Agregar, 4 datos por completar'))
+    fireEvent.click(screen.getByLabelText('Agregar'))
+    expect(screen.getByRole('menuitem', { name: /Completar información/ }).textContent).toMatch(/4/)
     fireEvent.click(screen.getByRole('menuitem', { name: /Completar información/ }))
     expect(onEnrich).toHaveBeenCalledTimes(1)
   })

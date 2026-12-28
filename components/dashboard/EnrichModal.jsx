@@ -9,7 +9,7 @@
 
 import { useState, useMemo } from 'react'
 import { useEscClose } from '@/hooks/useEscClose'
-import { Search, ChevronRight, ListChecks, ListOrdered, Building2, ClipboardCheck } from 'lucide-react'
+import { Search, ChevronRight, Building2, ListChecks } from 'lucide-react'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { getItemValue, formatCurrency } from './utils'
 import ChispuSuggestions from './ChispuSuggestions'
@@ -93,14 +93,7 @@ export default function EnrichModal({
         </div>
 
         {mode === 'home' && (
-          <div className="px-5 pb-5 overflow-y-auto overscroll-contain min-h-0 space-y-4">
-            {guidedCount > 0 && (
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {t('Esto es lo que falta. Cada fila dice qué completar y cómo hacerlo.',
-                   'This is what is missing. Each row says what to fill in and how.')}
-              </p>
-            )}
-
+          <div className="px-5 pb-4 overflow-y-auto overscroll-contain min-h-0">
             <ChispuSuggestions
               embedded
               findings={findings}
@@ -116,65 +109,27 @@ export default function EnrichModal({
               onDismissed={onDismissed}
             />
 
-            {guidedCount > 0 && onGuided && (
-              <button type="button" onClick={() => { onClose(); onGuided() }}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-medium"
-                style={{ color: 'var(--text-on-primary)', backgroundColor: 'var(--accent-blue)' }}>
-                {t('Completar cuenta por cuenta', 'Complete account by account')}
-              </button>
-            )}
-
-            <div className="space-y-2">
-              <p className="text-micro uppercase tracking-wider font-medium" style={{ color: 'var(--text-muted)' }}>
-                {t('Otras formas', 'Other ways')}
-              </p>
-
-              <button type="button" onClick={() => setMode('pick')}
-                className="w-full flex items-start gap-3 p-3.5 rounded-xl text-left transition-colors hover:bg-theme-elevated min-h-[44px]"
-                style={{ border: '1px solid var(--card-border)' }}>
-                <ListChecks size={18} className="mt-0.5 shrink-0" style={{ color: 'var(--accent-blue-text)' }} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-body font-medium" style={{ color: 'var(--text-primary)' }}>
-                    {t('Una institución en específico', 'One specific institution')}
-                  </span>
-                  <span className="block text-micro mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {t('Elige un banco o broker y revisa todo lo que tiene ahí.', 'Pick a bank or broker and go through everything it holds.')}
-                  </span>
-                </span>
-                <ChevronRight size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-              </button>
-
-              {onReviewAll && (
-                <button type="button" onClick={() => { onClose(); onReviewAll() }}
-                  className="w-full flex items-start gap-3 p-3.5 rounded-xl text-left transition-colors hover:bg-theme-elevated min-h-[44px]"
-                  style={{ border: '1px solid var(--card-border)' }}>
-                  <ClipboardCheck size={18} className="mt-0.5 shrink-0" style={{ color: 'var(--accent-blue-text)' }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body font-medium" style={{ color: 'var(--text-primary)' }}>
-                      {t('Revisar todas las cuentas', 'Review every account')}
-                    </span>
-                    <span className="block text-micro mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                      {t('Recorre cada cuenta, tenga huecos o no.', 'Walk through every account, whether it has gaps or not.')}
-                    </span>
-                  </span>
-                  <ChevronRight size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+            <div className="mt-3 pt-3 flex flex-col gap-1" style={{ borderTop: '1px solid var(--card-border)' }}>
+              {guidedCount > 0 && onGuided && (
+                <button type="button" onClick={() => { onClose(); onGuided() }}
+                  className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                  {t('Recorrer cuenta por cuenta', 'Walk through account by account')}
                 </button>
               )}
-
+              <button type="button" onClick={() => setMode('pick')}
+                className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                {t('Elegir una institución', 'Choose an institution')}
+              </button>
+              {onReviewAll && (
+                <button type="button" onClick={() => { onClose(); onReviewAll() }}
+                  className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                  {t('Revisar todas las cuentas', 'Review every account')}
+                </button>
+              )}
               {hasBroker && onBrokerChecklist && (
                 <button type="button" onClick={() => { onClose(); onBrokerChecklist() }}
-                  className="w-full flex items-start gap-3 p-3.5 rounded-xl text-left transition-colors hover:bg-theme-elevated min-h-[44px]"
-                  style={{ border: '1px solid var(--card-border)' }}>
-                  <ListOrdered size={18} className="mt-0.5 shrink-0" style={{ color: 'var(--accent-blue-text)' }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body font-medium" style={{ color: 'var(--text-primary)' }}>
-                      {t('Llevar tu broker al 100%', 'Get your broker to 100%')}
-                    </span>
-                    <span className="block text-micro mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                      {t('Tu broker solo exporta ~12 meses: los pasos para completar lo de antes.', 'Your broker only exports ~12 months: the steps to fill in what came before.')}
-                    </span>
-                  </span>
-                  <ChevronRight size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                  className="text-left text-sm min-h-[40px]" style={{ color: 'var(--accent-blue-text)' }}>
+                  {t('Llevar tu broker al 100%', 'Get your broker to 100%')}
                 </button>
               )}
             </div>

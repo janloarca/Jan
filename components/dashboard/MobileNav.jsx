@@ -48,15 +48,9 @@ export default function MobileNav({ onAdd, addActions = null, onImport, onExport
             {pathname === '/friends' && <span aria-hidden="true" className="w-5 h-[2px] rounded-full mt-0.5" style={{ backgroundColor: 'var(--accent-brand)' }} />}
             </Link>
           )}
-          <button onClick={handleAdd} aria-label={enrichGapCount > 0 ? t(`Agregar, ${enrichGapCount} datos por completar`, `Add, ${enrichGapCount} details to complete`) : t('Agregar', 'Add')} aria-expanded={addSheet ? addOpen : undefined} aria-haspopup={addSheet ? 'menu' : undefined} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: 'var(--text-secondary)' }}>
-            <div className="relative w-10 h-10 -mt-5 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)', boxShadow: 'var(--shadow-elevated)' }}>
+          <button onClick={handleAdd} aria-label={t('Agregar', 'Add')} aria-expanded={addSheet ? addOpen : undefined} aria-haspopup={addSheet ? 'menu' : undefined} className="flex flex-1 min-w-0 flex-col items-center gap-0.5 transition-colors px-0.5 py-2.5 min-h-[44px] justify-center" style={{ color: 'var(--text-secondary)' }}>
+            <div className="w-10 h-10 -mt-5 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--text-primary)', color: 'var(--text-on-primary)', boxShadow: 'var(--shadow-elevated)' }}>
               <Plus size={20} strokeWidth={1.75} />
-              {enrichGapCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-0.5 rounded-full text-[10px] font-semibold leading-4 text-center"
-                  style={{ backgroundColor: 'var(--alert-warn-icon)', color: 'var(--bg-canvas)' }}>
-                  {enrichGapCount > 99 ? '99+' : enrichGapCount}
-                </span>
-              )}
             </div>
             <span className="text-micro">{t('Agregar', 'Add')}</span>
           </button>
