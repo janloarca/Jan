@@ -10,6 +10,7 @@ import { useIngestRules } from '@/hooks/useIngestRules'
 import { getItemValue, formatCurrency, getTypeCategory, ibkrAttentionNeeded } from '@/components/dashboard/utils'
 import { computeLoadStages } from '@/lib/loadStages'
 import { readDismissed, countPending, DISMISS_EVENT, undismiss } from '@/lib/suggestionDismissals'
+import { openingDepositDateFix } from '@/lib/originDeposits'
 import { createUndoToastController, previousFieldValues } from '@/lib/undoToast'
 import UndoToast from '@/components/ui/UndoToast'
 import { showsRateTable } from '@/lib/currencyRates'
@@ -2492,7 +2493,21 @@ export default function DashboardPage() {
           onConfirmDistinct={(f) => {
             (f.action?.itemIds || []).forEach((id) => updateItem(id, { _dupConfirmedDistinct: true }))
           }}
-          onApplySuggestion={updateItem}
+          convert={convert}
+          onApplySuggestion={async (id, patch) => {
+            const item = (portfolioItems || []).find((it) => it.id === id) || (items || []).find((it) => it.id === id)
+            await updateItem(id, patch)
+            // Misma corrección que el editor: si cambia la fecha de adquisición,
+            // se mueve la fecha del depósito de apertura. La función congelada
+            // no se toca; solo se reutiliza.
+            if (patch?.acquisitionDate && item && patch.acquisitionDate !== (item.acquisitionDate || '')) {
+              const fix = openingDepositDateFix(transactions, item, patch.acquisitionDate)
+              if (fix) {
+                try { await updateTransactionWithReversal(fix.id, { date: fix.date }) }
+                catch (err) { console.error('[opening-deposit]', err.message) }
+              }
+            }
+          }}
           onDismissed={handleSuggestionDismissed}
           onBrokerChecklist={brokersOn ? () => { setShowEnrich(false); setBrokerCompletionId('ibkr') } : null}
           hasBroker={brokersOn && portfolioItems.some((it) => it._source === 'ibkr')}

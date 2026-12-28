@@ -7,7 +7,8 @@
 // one-tap fix, plus the older paths (guided walk, pick an account, broker
 // checklist, review every account).
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { readDismissed, DISMISS_EVENT } from '@/lib/suggestionDismissals'
 import { useEscClose } from '@/hooks/useEscClose'
 import { Search, ChevronRight, Building2, ListChecks } from 'lucide-react'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
@@ -19,7 +20,7 @@ export default function EnrichModal({
   onPickAccount, onPickInstitution, onGuided, contributionWarning = false,
   onBrokerChecklist, hasBroker = false, pendingCount = null,
   globalScore = 100, onEditItem, onOpenCashflow, onOpenReview, onOpenLiquidYield,
-  onConfirmDistinct, onApplySuggestion, onDismissed, onReviewAll,
+  onConfirmDistinct, onApplySuggestion, onDismissed, onReviewAll, convert = null,
 }) {
   useEscClose(onClose)
   const t = (es, en) => (lang === 'es' ? es : en)
@@ -27,14 +28,22 @@ export default function EnrichModal({
   const [mode, setMode] = useState('home') // home | pick
   const [query, setQuery] = useState('')
 
+  const [dismissed, setDismissed] = useState(() => readDismissed())
+  useEffect(() => {
+    const sync = () => setDismissed(readDismissed())
+    sync()
+    window.addEventListener(DISMISS_EVENT, sync)
+    return () => window.removeEventListener(DISMISS_EVENT, sync)
+  }, [])
+
   const gapsByItem = useMemo(() => {
     const m = new Map()
     for (const f of findings) {
-      if (!f.itemId) continue
+      if (!f.itemId || dismissed.has(f.id)) continue
       m.set(f.itemId, (m.get(f.itemId) || 0) + 1)
     }
     return m
-  }, [findings])
+  }, [findings, dismissed])
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -106,7 +115,8 @@ export default function EnrichModal({
               onOpenLiquidYield={onOpenLiquidYield ? closeThen(onOpenLiquidYield) : undefined}
               onConfirmDistinct={onConfirmDistinct}
               onApplySuggestion={onApplySuggestion}
-              onDismissed={onDismissed}
+              onDismissed={(ids) => { setDismissed(readDismissed()); onDismissed && onDismissed(ids) }}
+              convert={convert}
             />
 
             <div className="mt-3 pt-3 flex flex-col gap-1" style={{ borderTop: '1px solid var(--card-border)' }}>

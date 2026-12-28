@@ -44,7 +44,7 @@ test('un campo simple se llena dentro del panel', async () => {
   const onClose = jest.fn()
   render(<EnrichModal items={items} findings={findings} pendingCount={2} lang="es" onClose={onClose} onApplySuggestion={onApplySuggestion} />)
   fireEvent.click(screen.getByRole('button', { name: 'Elegir país' }))
-  fireEvent.change(screen.getByLabelText ? screen.getByRole('combobox') : screen.getByRole('combobox'), { target: { value: 'GT' } })
+  fireEvent.change(screen.getByLabelText('País'), { target: { value: 'GT' } })
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   await waitFor(() => expect(onApplySuggestion).toHaveBeenCalledWith('bond', { assetCountry: 'GT' }))
   expect(onClose).not.toHaveBeenCalled()
@@ -62,6 +62,42 @@ test('un hallazgo que no es un campo simple sigue abriendo el editor', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Elegir cuenta destino' }))
   expect(onClose).toHaveBeenCalled()
   expect(onEditItem).toHaveBeenCalledWith(items[0], 'incomeDestination')
+})
+
+test('un costo inválido no se guarda y dice el error', async () => {
+  const onApplySuggestion = jest.fn(async () => {})
+  const costItems = [{ id: 'bond', name: 'Bono Demo', symbol: 'BONO', type: 'Bond', quantity: 1, purchasePrice: 0, currentPrice: 0, currency: 'GTQ', _originalCurrency: 'GTQ', institution: 'X' }]
+  const costFinding = [{
+    id: 'no-cost:bond', code: 'no-cost-basis', severity: 'medium', itemId: 'bond',
+    textEs: 'Bono Demo no tiene costo', textEn: 'Bono Demo has no cost',
+    action: { kind: 'edit-item', field: 'purchasePrice' }, suggestion: null,
+  }]
+  render(<EnrichModal items={costItems} findings={costFinding} pendingCount={1} lang="es" onClose={() => {}} onApplySuggestion={onApplySuggestion} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Poner costo' }))
+  expect(screen.getByLabelText('Costo (GTQ)')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Costo (GTQ)'), { target: { value: 'abc' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect((await screen.findByRole('alert')).textContent).toMatch(/costo válido/)
+  expect(onApplySuggestion).not.toHaveBeenCalled()
+})
+
+test('asignar moneda a una cuenta con montos pregunta si convertir', async () => {
+  const onApplySuggestion = jest.fn(async () => {})
+  const curItems = [{ id: 'cash', name: 'Caja', type: 'Bank', quantity: 1, purchasePrice: 100, currentPrice: 100, _originalPurchasePrice: 100, _originalPrice: 100, institution: 'X' }]
+  const curFinding = [{
+    id: 'no-currency:cash', code: 'no-currency', severity: 'medium', itemId: 'cash',
+    textEs: 'Caja no tiene moneda', textEn: 'Caja has no currency',
+    action: { kind: 'edit-item', field: 'currency' }, suggestion: null,
+  }]
+  render(<EnrichModal items={curItems} findings={curFinding} pendingCount={1} lang="es" onClose={() => {}} onApplySuggestion={onApplySuggestion} convert={(n) => n} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir moneda' }))
+  fireEvent.change(screen.getByLabelText('Moneda'), { target: { value: 'GTQ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(await screen.findByRole('button', { name: 'Convertir los montos' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Solo cambiar la etiqueta' })).toBeTruthy()
+  expect(onApplySuggestion).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Solo cambiar la etiqueta' }))
+  await waitFor(() => expect(onApplySuggestion).toHaveBeenCalledWith('cash', { currency: 'GTQ' }))
 })
 
 test('conserva revisar todas las cuentas y elegir una institución', () => {
