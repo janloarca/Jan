@@ -143,7 +143,7 @@ export default function Home() {
         .landing-corta .btn-dark { background: ${C.ink}; color: #FAF8F5; }
         .landing-corta .btn-lg { padding: 14px 22px; font-size: 15px; border-radius: 12px; }
         .landing-corta .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; padding-top: 72px; padding-bottom: 64px; }
-        .landing-corta h1 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; color: ${C.ink}; font-weight: 700; letter-spacing: -0.03em; font-size: clamp(2.4rem, 5vw, 4rem); line-height: 1.02; margin: 0 0 20px; }
+        .landing-corta h1 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; color: ${C.ink}; font-weight: 700; letter-spacing: -0.03em; font-size: clamp(2.25rem, 4.3vw, 3.5rem); line-height: 1.04; margin: 0 0 20px; }
         .landing-corta .lede { font-size: 19px; line-height: 1.5; margin: 0 0 28px; max-width: 30em; }
         .landing-corta .cta-row { display: flex; align-items: center; gap: 16px; }
         .landing-corta .note { font-size: 13px; color: ${C.body}; }
@@ -162,7 +162,7 @@ export default function Home() {
         .landing-corta .mode .n { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: ${C.brass}; letter-spacing: .08em; }
         .landing-corta .mode h2 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 18px; color: ${C.ink}; margin: 8px 0 6px; letter-spacing: -0.02em; }
         .landing-corta .mode p { margin: 0; font-size: 14px; line-height: 1.45; }
-        .landing-corta .trust { padding-top: 30px; padding-bottom: 34px; text-align: center; font-size: 15px; color: ${C.ink}; margin: 0; }
+        .landing-corta .trust { padding-top: 30px; padding-bottom: 34px; text-align: center; font-size: 15px; color: ${C.ink}; margin-top: 0; margin-bottom: 0; }
         .landing-corta footer { border-top: 1px solid ${C.line}; }
         .landing-corta .foot { display: flex; justify-content: space-between; gap: 16px; padding-top: 22px; padding-bottom: 22px; font-size: 13px; }
         .landing-corta .foot a { color: ${C.body}; text-decoration: none; margin-left: 16px; }

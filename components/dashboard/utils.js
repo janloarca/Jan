@@ -770,6 +770,35 @@ export function computeScopedReturns({ snapshots, items, transactions, source, c
     // ⛔ FASE MW: un flujo del MISMO día del ancla ya está adentro del ancla.
     // Ver flowsAfterAnchor. Estos dos números también se publican a Amigos.
     const windowed = flowsAfterAnchor(flows, startTs, convert, baseCurrency).flows
+    // Encadenar TWR sobre snapshots intermedios del mismo scope (estándar GIPS,
+    // igual que lib/twrEngine.js). Sin puntos intermedios coincide con Dietz.
+    const pts = [{ ts: startTs, value: startVal }]
+    const mid = snaps
+      .map((s) => ({ ts: anchorStartTs(s, new Date(s.date).getTime()), value: cv(s.netWorthUSD ?? s.totalActivosUSD ?? 0) }))
+      .filter((p) => Number.isFinite(p.ts) && p.ts > startTs && p.ts < endTs && Number.isFinite(p.value) && p.value > 0)
+      .sort((a, b) => a.ts - b.ts)
+    for (const m of mid) {
+      if (pts[pts.length - 1].ts === m.ts) pts[pts.length - 1] = m
+      else pts.push(m)
+    }
+    pts.push({ ts: endTs, value: endValue })
+    if (pts.length >= 3) {
+      let factor = 1
+      let ok = true
+      for (let i = 1; i < pts.length; i++) {
+        const prev = pts[i - 1]
+        const curr = pts[i]
+        const segFlows = i === 1 ? windowed : flowsAfterAnchor(windowed, prev.ts, convert, baseCurrency).flows
+        const { pct: segPct } = computeModifiedDietz({
+          startValue: prev.value, endValue: curr.value,
+          startTs: prev.ts, endTs: curr.ts,
+          transactions: segFlows, convert, baseCurrency,
+        })
+        if (!isFinite(segPct) || segPct <= -99.9) { ok = false; break }
+        factor *= 1 + segPct / 100
+      }
+      if (ok && isFinite(factor)) return (factor - 1) * 100
+    }
     const { pct } = computeModifiedDietz({ startValue: startVal, endValue, startTs, endTs, transactions: windowed, convert, baseCurrency })
     return pct
   }

@@ -2454,13 +2454,32 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         }
         if (firstVal > 0 && totalAssets > 0) {
           const firstTs = new Date(first.date).getTime()
-          const { pct, abs } = computeModifiedDietz({
-            startValue: firstVal, endValue: totalAssets,
-            startTs: firstTs, endTs: Date.now(),
-            transactions: firstFlowAware ? assetTransactions : assetDietzTransactions,
-            convert, baseCurrency,
+          const sinceEndTs = Date.now()
+          const sinceFlows = firstFlowAware ? assetTransactions : assetDietzTransactions
+          const twrSince = computePortfolioWindowTWR({
+            snapshots: augmentedSnapshots,
+            startTs: firstTs,
+            startValue: firstVal,
+            endTs: sinceEndTs,
+            endValue: totalAssets,
+            transactions: sinceFlows,
+            items: portfolioItems,
+            convert,
+            baseCurrency,
+            convertSnapshot,
+            ledgerAccounts: settings?.ledgerAccounts || null,
           })
-          returnSinceStart = isFinite(pct) ? pct : null
+          if (twrSince != null && isFinite(twrSince.pct)) {
+            returnSinceStart = twrSince.pct
+          } else {
+            const { pct } = computeModifiedDietz({
+              startValue: firstVal, endValue: totalAssets,
+              startTs: firstTs, endTs: sinceEndTs,
+              transactions: sinceFlows,
+              convert, baseCurrency,
+            })
+            returnSinceStart = isFinite(pct) ? pct : null
+          }
           sinceStartDate = first.date
           if (startVal == null || startVal <= 0) {
             startVal = firstVal
