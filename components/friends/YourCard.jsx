@@ -62,7 +62,7 @@ export default function YourCard({
   const allNull = metrics.every((m) => m.v == null && !m.oob)
 
   return (
-    <div className="card card-hero p-5 relative overflow-hidden">
+    <div className="card card-hero p-5 relative overflow-hidden" data-usage="friends.personal-card">
       <div className="flex items-center gap-3.5">
         <div
           className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-semibold shrink-0"

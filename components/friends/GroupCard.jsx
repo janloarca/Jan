@@ -53,7 +53,7 @@ export default function GroupCard({
   const rankOf = (r) => (metric === 'mtd' ? r.rankMtd : r.rank)
 
   return (
-    <div className="card overflow-hidden">
+    <div className="card overflow-hidden" data-usage="friends.groups">
       <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--card-border)' }}>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
@@ -268,7 +268,7 @@ export default function GroupCard({
                 )}
               </div>
               {isOpen && (
-                <div className="px-4 pb-3 pt-1" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
+                <div className="px-4 pb-3 pt-1" data-usage="friends.member-details" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
                   <div className="text-[10px] mb-1.5" style={{ color: 'var(--text-muted)' }}>
                     {(() => {
                       const d = dayLabel(r.dayAsOf, lang)

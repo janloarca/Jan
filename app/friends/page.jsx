@@ -17,6 +17,7 @@ import PageTour from '@/components/dashboard/PageTour'
 import YourCard from '@/components/friends/YourCard'
 import GroupCard from '@/components/friends/GroupCard'
 import GlobalBoard from '@/components/friends/GlobalBoard'
+import { useUsageOverlay } from '@/hooks/useUsageOverlay'
 
 function FriendsPageInner() {
   const router = useRouter()
@@ -171,6 +172,17 @@ function FriendsPageInner() {
   const [createScope, setCreateScope] = useState('all')
   const [joinCode, setJoinCode] = useState('')
   const [metric, setMetric] = useState('ytd') // 'ytd' | 'mtd' (Este mes)
+  // El medidor compartido (PR 652) ya corre en /friends como `friends.page`.
+  // Un overlay pisa esa página mientras hay un panel de invitación, un
+  // detalle de miembro o Amigos apagado: el tiempo va a UNA función.
+  const usageOverlay = friendsDisabled
+    ? 'friends.friends-off'
+    : (creating || joining)
+      ? 'friends.invitations'
+      : Object.values(expanded).some(Boolean)
+        ? 'friends.member-details'
+        : null
+  useUsageOverlay(usageOverlay, !!usageOverlay)
   const syncedRef = useRef(false)
   const toastTimer = useRef(null)
   const codeSeededRef = useRef(false)
@@ -592,7 +604,7 @@ function FriendsPageInner() {
         <PageTitle icon={Users}
           title={t('Amigos', 'Friends')}
           subtitle={t('Compara tu retorno con tus amigos: sin revelar montos.', 'Compare your return with friends: without revealing amounts.')} />
-        <div className="card p-6 text-center space-y-3">
+        <div className="card p-6 text-center space-y-3" data-usage="friends.friends-off">
           <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
             {t('Amigos está desactivado', 'Friends is turned off')}
           </p>
@@ -674,7 +686,7 @@ function FriendsPageInner() {
       {showStartOnTop && startButtons}
 
       {creating && (
-        <div className="card p-3 space-y-3">
+        <div className="card p-3 space-y-3" data-usage="friends.invitations">
           <input value={createName} onChange={(e) => setCreateName(e.target.value)} maxLength={40}
             placeholder={t('Nombre del grupo (ej. Los Inversionistas)', 'Group name (e.g. The Investors)')}
             className="w-full px-3 py-2 rounded-lg text-xs bg-theme-surface border border-glass-border/60 focus:outline-none"
@@ -704,7 +716,7 @@ function FriendsPageInner() {
       )}
 
       {joining && (
-        <div className="card p-3 space-y-3">
+        <div className="card p-3 space-y-3" data-usage="friends.invitations">
           {/* Se limpia lo pegado ANTES de recortarlo. Con `maxLength={12}` sobre
               el texto crudo, pegar "Código: K7MPQR3" desde WhatsApp guardaba
               "CÓDIGO: K7MP": el navegador cortaba antes de que el servidor
@@ -728,7 +740,7 @@ function FriendsPageInner() {
 
       {/* Métrica del ranking: el año o el mes en curso. Ya no se esconde cuando
           no tienes grupos: escondido, nadie nuevo se enteraba de que existe. */}
-      <div className="flex items-center gap-1.5 justify-center">
+      <div className="flex items-center gap-1.5 justify-center" data-usage="friends.period-selector">
         {[{ k: 'ytd', l: t('Año (YTD)', 'Year (YTD)') }, { k: 'mtd', l: t('Este mes', 'This month') }].map((o) => (
           <button key={o.k} onClick={() => setMetric(o.k)}
             className="px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors"

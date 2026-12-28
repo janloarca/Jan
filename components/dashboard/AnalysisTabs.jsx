@@ -69,7 +69,7 @@ export default function AnalysisTabs({ lang, portfolioItems, netWorth, totalAsse
   const activeTab = activeFamily.views.some((v) => v.key === tab) ? tab : activeFamily.views[0].key
 
   return (
-    <div className={embedded ? '' : 'card p-4 sm:p-5'}>
+    <div className={embedded ? '' : 'card p-4 sm:p-5'} data-usage={`networth.analysis.${activeTab}`}>
       {/* Header — mirrors AssetAllocation's so the two read as one pair */}
       <div className="flex items-center justify-between mb-3">
         <h3 className={`card-title${embedded ? ' card-title-quiet' : ''}`}>
