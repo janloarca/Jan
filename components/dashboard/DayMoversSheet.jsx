@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import DetailSheet from '@/components/ui/DetailSheet'
+import { useEffect, useState } from 'react'
+import DetailSheet, { InfoButton } from '@/components/ui/DetailSheet'
 import { formatCurrency } from './utils'
 
 function MoverRow({ m, lang, cv, displayCur }) {
@@ -53,38 +53,31 @@ export default function DayMoversSheet({
   displayCur,
 }) {
   const [infoOpen, setInfoOpen] = useState(false)
+  useEffect(() => { if (!open) setInfoOpen(false) }, [open])
   const t = (es, en) => (lang === 'es' ? es : en)
   const isDayPositive = dailyChange ? dailyChange.abs >= 0 : true
   const gainers = movers?.gainers || []
   const losers = movers?.losers || []
   const none = gainers.length === 0 && losers.length === 0
 
+  const closeAll = () => { setInfoOpen(false); onClose() }
+
   return (
+    <>
     <DetailSheet
       open={open}
-      onClose={onClose}
+      onClose={closeAll}
       title={moversTitle || t('Mayores movimientos', 'Biggest movers')}
       titleId="day-movers-title"
       lang={lang}
       size="lg"
+      suspended={infoOpen}
       headerRight={(
-        <button
-          type="button"
-          onClick={() => setInfoOpen((v) => !v)}
-          aria-expanded={infoOpen}
-          aria-controls="day-movers-info"
-          aria-label={t('Cómo se leen estos movimientos', 'How to read these moves')}
-          className="p-2 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          <span
-            aria-hidden="true"
-            className="inline-flex items-center justify-center rounded-full"
-            style={{ width: 18, height: 18, fontSize: 11, border: '1px solid var(--border-primary)' }}
-          >
-            i
-          </span>
-        </button>
+        <InfoButton
+          onClick={() => setInfoOpen(true)}
+          expanded={infoOpen}
+          label={t('Cómo se leen estos movimientos', 'How to read these moves')}
+        />
       )}
     >
       {dailyChange && isFinite(dailyChange.pct) && (
@@ -101,23 +94,6 @@ export default function DayMoversSheet({
             <span className="text-base">
               ({dailyChange.pct >= 0 ? '+' : ''}{dailyChange.pct.toFixed(2)}%)
             </span>
-          </p>
-        </div>
-      )}
-
-      {infoOpen && (
-        <div id="day-movers-info" className="mt-3 rounded-lg p-3 text-[12px] leading-relaxed" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
-          <p>
-            {t(
-              'Cada fila es cuánto movió ese activo tu patrimonio en la última sesión, no el % propio de la posición. El % entre paréntesis es ese impacto sobre el total.',
-              'Each row is how much that asset moved your net worth in the last session, not the position\'s own %. The % in parentheses is that impact on the total.'
-            )}
-          </p>
-          <p className="mt-2">
-            {t(
-              'Cuánto se movieron los precios de tus inversiones, más lo que cobraste. El dinero que depositaste o retiraste no cuenta. Con el mercado cerrado es el movimiento del último cierre.',
-              'How much the prices of your investments moved, plus anything you collected. Money you deposited or withdrew is not counted. With the market closed it is the move at the last close.'
-            )}
           </p>
         </div>
       )}
@@ -149,9 +125,31 @@ export default function DayMoversSheet({
         </div>
       )}
 
-      {staleSessionNote && (
-        <p className="text-[11px] mt-4 leading-relaxed" style={{ color: 'var(--text-muted)' }}>{staleSessionNote}</p>
-      )}
     </DetailSheet>
+    <DetailSheet
+      open={open && infoOpen}
+      onClose={() => setInfoOpen(false)}
+      title={t('Cómo leer estos movimientos', 'How to read these moves')}
+      titleId="day-movers-info-title"
+      lang={lang}
+      layer={90}
+    >
+      <div className="text-sm leading-relaxed space-y-3" style={{ color: 'var(--text-secondary)' }}>
+        <p>
+          {t(
+            'Cada fila es cuánto movió ese activo tu patrimonio en la última sesión, no el % propio de la posición. El % entre paréntesis es ese impacto sobre el total.',
+            'Each row is how much that asset moved your net worth in the last session, not the position\'s own %. The % in parentheses is that impact on the total.'
+          )}
+        </p>
+        <p>
+          {t(
+            'Cuánto se movieron los precios de tus inversiones, más lo que cobraste. El dinero que depositaste o retiraste no cuenta. Con el mercado cerrado es el movimiento del último cierre.',
+            'How much the prices of your investments moved, plus anything you collected. Money you deposited or withdrew is not counted. With the market closed it is the move at the last close.'
+          )}
+        </p>
+        {staleSessionNote && <p>{staleSessionNote}</p>}
+      </div>
+    </DetailSheet>
+    </>
   )
 }

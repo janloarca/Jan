@@ -4,8 +4,8 @@ import { formatCurrency, formatDate, getBaseCurrency } from './utils'
 import { attributionRefusalText } from '@/lib/ytdAttribution'
 import { buildYtdBreakdownView, signOf } from '@/lib/ytdBreakdownView'
 import { startKindOf } from '@/lib/ytdAnchor'
-import { useState } from 'react'
-import DetailSheet from '@/components/ui/DetailSheet'
+import { useEffect, useState } from 'react'
+import DetailSheet, { InfoButton } from '@/components/ui/DetailSheet'
 
 // El desglose del YTD se abre al tocar el % de YTD en la card del patrimonio.
 // Los datos siguen siendo los del motor (`attributeYtd`): nada se recalcula
@@ -130,6 +130,7 @@ export default function YtdBreakdownSection({
   const view = buildYtdBreakdownView({ breakdown: ytdBreakdown, ytdChange, degradedAccounts: ytdDegradedAccounts })
   const [showRefusalDetail, setShowRefusalDetail] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
+  useEffect(() => { if (!open) setInfoOpen(false) }, [open])
 
   const refusalHeadline = (() => {
     if (!ytdBreakdownReason) return ''
@@ -147,31 +148,23 @@ export default function YtdBreakdownSection({
   const ytdPositive = (ytdChange ?? 0) >= 0
   const titleId = `${YTD_BREAKDOWN_ID}-title`
 
+  const closeAll = () => { setInfoOpen(false); onClose?.() }
+
   return (
+    <>
     <DetailSheet
       open={!!open}
-      onClose={onClose}
+      onClose={closeAll}
       title={lang === 'es' ? 'Rendimiento YTD' : 'YTD performance'}
       titleId={titleId}
       lang={lang}
+      suspended={infoOpen}
       headerRight={(
-        <button
-          type="button"
-          onClick={() => setInfoOpen((v) => !v)}
-          aria-expanded={infoOpen}
-          aria-controls={`${YTD_BREAKDOWN_ID}-info`}
-          aria-label={lang === 'es' ? 'Cómo se calcula este desglose' : 'How this breakdown is calculated'}
-          className="p-2 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          <span
-            aria-hidden="true"
-            className="inline-flex items-center justify-center rounded-full"
-            style={{ width: 18, height: 18, fontSize: 11, border: '1px solid var(--border-primary)' }}
-          >
-            i
-          </span>
-        </button>
+        <InfoButton
+          onClick={() => setInfoOpen(true)}
+          expanded={infoOpen}
+          label={lang === 'es' ? 'Cómo se calcula este desglose' : 'How this breakdown is calculated'}
+        />
       )}
     >
       <section id={YTD_BREAKDOWN_ID} data-testid="ytd-disclosure">
@@ -189,88 +182,6 @@ export default function YtdBreakdownSection({
                 style={{ color: 'var(--alert-warn-icon)', backgroundColor: 'var(--alert-warn-bg)', border: '1px solid var(--alert-warn-border)' }}>
                 {statusLabel}
               </span>
-            )}
-          </div>
-        )}
-
-        {infoOpen && (
-          <div id={`${YTD_BREAKDOWN_ID}-info`} className="mb-4 rounded-lg p-3 text-[12px] leading-relaxed space-y-2" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
-            <p>
-              {lang === 'es'
-                ? 'Por cada cuenta: valor de hoy menos valor al inicio del año, restando el dinero que metiste o sacaste. Los depósitos nunca cuentan como ganancia, y el dinero que pasa de una cuenta tuya a otra tampoco. El % es el retorno de esa cuenta. Las cuentas suman el YTD de la tarjeta de patrimonio.'
-                : 'Per account: today\'s value minus its year-start value, less any money you moved in or out. Deposits never count as gains, and neither does money moved between your own accounts. The % is that account\'s return. The accounts add up to the YTD on the net worth card.'}
-            </p>
-            <p>
-              {lang === 'es'
-                ? 'El rendimiento YTD compara el patrimonio actual con el valor al inicio del año. Se mide con TWR (Time-Weighted Return, igual que IBKR): encadena cada sub-período para que lo que depositas o retiras nunca distorsione tu porcentaje de ganancia.'
-                : 'YTD performance compares your current net worth with its value at the start of the year. It uses TWR (Time-Weighted Return, like IBKR): sub-periods are chained so deposits and withdrawals never distort your return percentage.'}
-            </p>
-            {hasBreakdown && (
-              <p>
-                {lang === 'es'
-                  ? 'Las transferencias entre cuentas propias se netean y no se contabilizan como rendimiento.'
-                  : 'Transfers between your own accounts are netted out and never counted as performance.'}
-                {view.internal.length > 0 && (
-                  <>
-                    {' '}
-                    {lang === 'es' ? 'Transferencias internas neteadas: ' : 'Netted internal transfers: '}
-                    <span className="font-mono tabular-nums">
-                      {view.internal.map((t) => `${t.name} ${t.amount >= 0 ? '+' : '−'}${formatCurrency(Math.abs(cv(t.amount)), cur)}`).join(' · ')}
-                    </span>
-                    {'.'}
-                  </>
-                )}
-              </p>
-            )}
-            {hasBreakdown && ytdStartValue != null && isFinite(ytdStartValue) && ytdStartValue > 0 && (
-              <p>
-                {lang === 'es' ? 'Arranque del año (solo activos)' : 'Year start (assets only)'}
-                {': '}
-                <span className="font-mono tabular-nums">{formatCurrency(cv(ytdStartValue), cur)}</span>
-                {ytdStartTs ? ` · ${formatDate(new Date(ytdStartTs))}` : ''}
-                {ytdStartSrc && startKindOf(ytdStartSrc) === 'estimated' ? (lang === 'es' ? ' · estimado' : ' · estimated') : ''}
-                {ANCHOR_SRC_LABEL[ytdStartSrc] && startKindOf(ytdStartSrc) !== 'estimated' ? ` · ${ANCHOR_SRC_LABEL[ytdStartSrc][L]}` : ''}
-                {ytdStartLate > 0.005 ? (lang === 'es'
-                  ? ` · incluye ${formatCurrency(cv(ytdStartLate), cur)} de activos que agregaste después con fecha anterior`
-                  : ` · includes ${formatCurrency(cv(ytdStartLate), cur)} of assets you added later with an earlier date`) : ''}
-                {ytdStartMissingLate > 0 ? (lang === 'es'
-                  ? ` · sin incluir ${ytdStartMissingLate} activo${ytdStartMissingLate === 1 ? '' : 's'} agregado${ytdStartMissingLate === 1 ? '' : 's'} después`
-                  : ` · excludes ${ytdStartMissingLate} asset${ytdStartMissingLate === 1 ? '' : 's'} added later`) : ''}
-                {'. '}
-                {lang === 'es'
-                  ? 'El valor de tus activos el día que empieza a medirse el YTD. Solo activos: la vivienda y las deudas quedan fuera del rendimiento. «Estimado» significa que ese día no se midió y se reconstruyó con precios históricos.'
-                  : 'The value of your assets on the day YTD starts being measured. Assets only: your home and debts stay out of the return. "Estimated" means that day was not measured and was rebuilt from historical prices.'}
-              </p>
-            )}
-            {hasBreakdown && ytdStartValue != null && isFinite(ytdStartValue) && ytdStartValue > 0 && (
-              <p>
-                {lang === 'es' ? 'Valor inicial del año: ' : 'Year-start value: '}
-                <span className="font-mono tabular-nums">{formatCurrency(cv(ytdStartValue), cur)}</span>
-                {ytdStartTs ? ` · ${formatDate(new Date(ytdStartTs))}` : ''}
-                {ANCHOR_SRC_LABEL[ytdStartSrc] ? ` · ${ANCHOR_SRC_LABEL[ytdStartSrc][L]}` : ''}
-                {'.'}
-              </p>
-            )}
-            {hasBreakdown && Array.isArray(ytdDegradedAccounts) && ytdDegradedAccounts.length > 0 && (
-              <p>
-                {lang === 'es'
-                  ? `Arranque de año ESTIMADO en ${ytdDegradedAccounts.join(', ')}: su fila puede no coincidir con su propia gráfica.`
-                  : `Year-start is ESTIMATED for ${ytdDegradedAccounts.join(', ')}: their row may not match their own chart.`}
-              </p>
-            )}
-            {hasBreakdown && view.rows.some((g) => g.isUnexplained) && (
-              <p>
-                {lang === 'es'
-                  ? 'Cada cuenta muestra su propio número. Lo que no calza con el total va aparte, sin repartirlo entre las cuentas: viene del valor de arranque estimado de las cuentas sin historial del broker.'
-                  : 'Each account shows its own figure. Whatever does not match the total is listed separately rather than spread across accounts: it comes from the estimated year-start of accounts without broker history.'}
-              </p>
-            )}
-            {ytdCalibrated && (
-              <p>
-                {lang === 'es'
-                  ? 'Anclado al % que escribiste de tu broker. La curva intermedia se estima.'
-                  : 'Anchored to the % you typed from your broker. The in-between curve is estimated.'}
-              </p>
             )}
           </div>
         )}
@@ -394,5 +305,94 @@ export default function YtdBreakdownSection({
         )}
       </section>
     </DetailSheet>
+    <DetailSheet
+      open={!!open && infoOpen}
+      onClose={() => setInfoOpen(false)}
+      title={lang === 'es' ? 'Cómo se calcula el YTD' : 'How YTD is calculated'}
+      titleId={`${YTD_BREAKDOWN_ID}-info-title`}
+      lang={lang}
+      layer={90}
+    >
+      <div id={`${YTD_BREAKDOWN_ID}-info`} className="text-sm leading-relaxed space-y-3" style={{ color: 'var(--text-secondary)' }}>
+        <p>
+          {lang === 'es'
+            ? 'Por cada cuenta: valor de hoy menos valor al inicio del año, restando el dinero que metiste o sacaste. Los depósitos nunca cuentan como ganancia, y el dinero que pasa de una cuenta tuya a otra tampoco. El % es el retorno de esa cuenta. Las cuentas suman el YTD de la tarjeta de patrimonio.'
+            : 'Per account: today\'s value minus its year-start value, less any money you moved in or out. Deposits never count as gains, and neither does money moved between your own accounts. The % is that account\'s return. The accounts add up to the YTD on the net worth card.'}
+        </p>
+        <p>
+          {lang === 'es'
+            ? 'El rendimiento YTD compara el patrimonio actual con el valor al inicio del año. Se mide con TWR (Time-Weighted Return, igual que IBKR): encadena cada sub-período para que lo que depositas o retiras nunca distorsione tu porcentaje de ganancia.'
+            : 'YTD performance compares your current net worth with its value at the start of the year. It uses TWR (Time-Weighted Return, like IBKR): sub-periods are chained so deposits and withdrawals never distort your return percentage.'}
+        </p>
+        {hasBreakdown && (
+          <p>
+            {lang === 'es'
+              ? 'Las transferencias entre cuentas propias se netean y no se contabilizan como rendimiento.'
+              : 'Transfers between your own accounts are netted out and never counted as performance.'}
+            {view.internal.length > 0 && (
+              <>
+                {' '}
+                {lang === 'es' ? 'Transferencias internas neteadas: ' : 'Netted internal transfers: '}
+                <span className="font-mono tabular-nums">
+                  {view.internal.map((t) => `${t.name} ${t.amount >= 0 ? '+' : '−'}${formatCurrency(Math.abs(cv(t.amount)), cur)}`).join(' · ')}
+                </span>
+                {'.'}
+              </>
+            )}
+          </p>
+        )}
+        {hasBreakdown && ytdStartValue != null && isFinite(ytdStartValue) && ytdStartValue > 0 && (
+          <p>
+            {lang === 'es' ? 'Arranque del año (solo activos)' : 'Year start (assets only)'}
+            {': '}
+            <span className="font-mono tabular-nums">{formatCurrency(cv(ytdStartValue), cur)}</span>
+            {ytdStartTs ? ` · ${formatDate(new Date(ytdStartTs))}` : ''}
+            {ytdStartSrc && startKindOf(ytdStartSrc) === 'estimated' ? (lang === 'es' ? ' · estimado' : ' · estimated') : ''}
+            {ANCHOR_SRC_LABEL[ytdStartSrc] && startKindOf(ytdStartSrc) !== 'estimated' ? ` · ${ANCHOR_SRC_LABEL[ytdStartSrc][L]}` : ''}
+            {ytdStartLate > 0.005 ? (lang === 'es'
+              ? ` · incluye ${formatCurrency(cv(ytdStartLate), cur)} de activos que agregaste después con fecha anterior`
+              : ` · includes ${formatCurrency(cv(ytdStartLate), cur)} of assets you added later with an earlier date`) : ''}
+            {ytdStartMissingLate > 0 ? (lang === 'es'
+              ? ` · sin incluir ${ytdStartMissingLate} activo${ytdStartMissingLate === 1 ? '' : 's'} agregado${ytdStartMissingLate === 1 ? '' : 's'} después`
+              : ` · excludes ${ytdStartMissingLate} asset${ytdStartMissingLate === 1 ? '' : 's'} added later`) : ''}
+            {'. '}
+            {lang === 'es'
+              ? 'El valor de tus activos el día que empieza a medirse el YTD. Solo activos: la vivienda y las deudas quedan fuera del rendimiento. «Estimado» significa que ese día no se midió y se reconstruyó con precios históricos.'
+              : 'The value of your assets on the day YTD starts being measured. Assets only: your home and debts stay out of the return. "Estimated" means that day was not measured and was rebuilt from historical prices.'}
+          </p>
+        )}
+        {hasBreakdown && ytdStartValue != null && isFinite(ytdStartValue) && ytdStartValue > 0 && (
+          <p>
+            {lang === 'es' ? 'Valor inicial del año: ' : 'Year-start value: '}
+            <span className="font-mono tabular-nums">{formatCurrency(cv(ytdStartValue), cur)}</span>
+            {ytdStartTs ? ` · ${formatDate(new Date(ytdStartTs))}` : ''}
+            {ANCHOR_SRC_LABEL[ytdStartSrc] ? ` · ${ANCHOR_SRC_LABEL[ytdStartSrc][L]}` : ''}
+            {'.'}
+          </p>
+        )}
+        {hasBreakdown && Array.isArray(ytdDegradedAccounts) && ytdDegradedAccounts.length > 0 && (
+          <p>
+            {lang === 'es'
+              ? `Arranque de año ESTIMADO en ${ytdDegradedAccounts.join(', ')}: su fila puede no coincidir con su propia gráfica.`
+              : `Year-start is ESTIMATED for ${ytdDegradedAccounts.join(', ')}: their row may not match their own chart.`}
+          </p>
+        )}
+        {hasBreakdown && view.rows.some((g) => g.isUnexplained) && (
+          <p>
+            {lang === 'es'
+              ? 'Cada cuenta muestra su propio número. Lo que no calza con el total va aparte, sin repartirlo entre las cuentas: viene del valor de arranque estimado de las cuentas sin historial del broker.'
+              : 'Each account shows its own figure. Whatever does not match the total is listed separately rather than spread across accounts: it comes from the estimated year-start of accounts without broker history.'}
+          </p>
+        )}
+        {ytdCalibrated && (
+          <p>
+            {lang === 'es'
+              ? 'Anclado al % que escribiste de tu broker. La curva intermedia se estima.'
+              : 'Anchored to the % you typed from your broker. The in-between curve is estimated.'}
+          </p>
+        )}
+      </div>
+    </DetailSheet>
+    </>
   )
 }

@@ -6,30 +6,18 @@ import { X } from 'lucide-react'
 import { useEscClose } from '@/hooks/useEscClose'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 
-// Popup centrado en teléfono, tablet y escritorio. Se porta a <body> porque
-// el tablero anima sus secciones con transform: un `fixed` adentro de ese
-// bloque queda anclado a la sección, se va con el scroll y la barra de abajo
-// (fuera de ese bloque) lo tapa. El telón, Esc y la × cierran. El fondo no
-// se mueve mientras el popup está abierto; el contenido largo scrollea adentro.
-export default function DetailSheet({
-  open,
-  onClose,
-  title,
-  titleId,
-  lang = 'es',
-  headerRight = null,
-  size = 'md',
-  children,
-}) {
-  const trapRef = useFocusTrap(!!open)
-  useEscClose(onClose, !!open)
+// El bloqueo del fondo se cuenta: un popup de información encima de otro no
+// puede devolver el scroll al cerrarse, porque el de abajo sigue abierto.
+let lockCount = 0
+let lockScrollY = 0
+let lockPrev = null
 
-  useEffect(() => {
-    if (!open) return undefined
+function lockBackground() {
+  if (lockCount === 0) {
     const body = document.body
     const html = document.documentElement
-    const scrollY = window.scrollY
-    const prev = {
+    lockScrollY = window.scrollY
+    lockPrev = {
       bodyOverflow: body.style.overflow,
       bodyPosition: body.style.position,
       bodyTop: body.style.top,
@@ -38,17 +26,71 @@ export default function DetailSheet({
     }
     body.style.overflow = 'hidden'
     body.style.position = 'fixed'
-    body.style.top = `-${scrollY}px`
+    body.style.top = `-${lockScrollY}px`
     body.style.width = '100%'
     html.style.overflow = 'hidden'
-    return () => {
-      body.style.overflow = prev.bodyOverflow
-      body.style.position = prev.bodyPosition
-      body.style.top = prev.bodyTop
-      body.style.width = prev.bodyWidth
-      html.style.overflow = prev.htmlOverflow
-      window.scrollTo(0, scrollY)
-    }
+  }
+  lockCount += 1
+}
+
+function unlockBackground() {
+  lockCount = Math.max(0, lockCount - 1)
+  if (lockCount > 0 || !lockPrev) return
+  const body = document.body
+  const html = document.documentElement
+  body.style.overflow = lockPrev.bodyOverflow
+  body.style.position = lockPrev.bodyPosition
+  body.style.top = lockPrev.bodyTop
+  body.style.width = lockPrev.bodyWidth
+  html.style.overflow = lockPrev.htmlOverflow
+  lockPrev = null
+  window.scrollTo(0, lockScrollY)
+}
+
+export function InfoButton({ onClick, label, expanded }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={expanded}
+      aria-haspopup="dialog"
+      aria-label={label}
+      className="p-2 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
+      style={{ color: 'var(--text-muted)' }}
+    >
+      <span
+        aria-hidden="true"
+        className="inline-flex items-center justify-center rounded-full"
+        style={{ width: 18, height: 18, fontSize: 11, border: '1px solid var(--border-primary)' }}
+      >
+        i
+      </span>
+    </button>
+  )
+}
+
+// Popup centrado en teléfono, tablet y escritorio. Se porta a <body> porque
+// el tablero anima sus secciones con transform. `suspended` apaga Esc y el
+// foco de este popup mientras otro está encima, sin cerrarlo.
+export default function DetailSheet({
+  open,
+  onClose,
+  title,
+  titleId,
+  lang = 'es',
+  headerRight = null,
+  size = 'md',
+  layer = 80,
+  suspended = false,
+  children,
+}) {
+  const trapRef = useFocusTrap(!!open && !suspended, !suspended)
+  useEscClose(onClose, !!open && !suspended)
+
+  useEffect(() => {
+    if (!open) return undefined
+    lockBackground()
+    return () => unlockBackground()
   }, [open])
 
   if (!open || typeof document === 'undefined') return null
@@ -56,7 +98,8 @@ export default function DetailSheet({
 
   return createPortal(
     <div
-      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="modal-backdrop fixed inset-0 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+      style={{ zIndex: layer }}
       onClick={onClose}
       role="dialog"
       aria-modal="true"

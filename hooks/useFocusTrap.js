@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function useFocusTrap(active = true) {
+export function useFocusTrap(active = true, restoreFocus = true) {
   const ref = useRef(null)
   const previousFocus = useRef(null)
 
@@ -34,11 +34,13 @@ export function useFocusTrap(active = true) {
     container.addEventListener('keydown', handleKeyDown)
     return () => {
       container.removeEventListener('keydown', handleKeyDown)
-      if (previousFocus.current && previousFocus.current.focus) {
+      // Un popup de información encima suspende el de abajo: devolver el foco
+      // ahí lo sacaría del diálogo que sigue abierto.
+      if (restoreFocus && previousFocus.current && previousFocus.current.focus) {
         previousFocus.current.focus()
       }
     }
-  }, [active])
+  }, [active, restoreFocus])
 
   return ref
 }
