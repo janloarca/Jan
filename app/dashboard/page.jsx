@@ -1624,7 +1624,7 @@ export default function DashboardPage() {
           )}
           <span className="text-xs" style={{ color: dataAge != null && dataAge >= 14 ? 'var(--alert-warn-icon)' : 'var(--text-muted)' }}>
             {dataAge === 0
-              ? (lang === 'es' ? 'Precios al día' : 'Prices up to date')
+              ? (lang === 'es' ? 'Actualizado hoy' : 'Updated today')
               : dataAge != null
                 ? (lang === 'es' ? `Actualizado hace ${dataAge}d` : `Updated ${dataAge}d ago`)
                 : (lang === 'es' ? 'Sin datos aún' : 'No data yet')}
@@ -1755,6 +1755,7 @@ export default function DashboardPage() {
               ytdStartValue={ytdStartValue} ytdStartTs={ytdStartTs} ytdStartSrc={ytdStartSrc} ytdStartMissingLate={ytdStartMissingLate}
               pricesUpdate={pricesUpdate}
               scopedView={scopedView}
+              onSetIlliquid={(id, illiquid) => updateItem(id, { isIlliquid: illiquid })}
             />
             )
             )}
