@@ -66,6 +66,7 @@ export default function DayMoversSheet({
       title={moversTitle || t('Mayores movimientos', 'Biggest movers')}
       titleId="day-movers-title"
       lang={lang}
+      size="lg"
       headerRight={(
         <button
           type="button"
@@ -126,7 +127,7 @@ export default function DayMoversSheet({
           {t('No hay movimientos para mostrar en esta sesión.', 'There are no moves to show for this session.')}
         </p>
       ) : (
-        <>
+        <div className="lg:grid lg:grid-cols-2 lg:gap-8">
           <MoverGroup
             title={t('Ganadores', 'Winners')}
             rows={gainers}
@@ -145,7 +146,7 @@ export default function DayMoversSheet({
             displayCur={displayCur}
             tone="var(--text-negative)"
           />
-        </>
+        </div>
       )}
 
       {staleSessionNote && (

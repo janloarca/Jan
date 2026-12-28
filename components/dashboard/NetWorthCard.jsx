@@ -9,7 +9,7 @@ import { InfoTip } from '../ui/Tooltip'
 import { computeDayMovers } from '@/lib/dayMovers'
 import { startKindOf } from '@/lib/ytdAnchor'
 import NetWorthCompositionCard from './NetWorthCompositionCard'
-import { COMPOSITION_ORDER } from '@/lib/netWorthComposition'
+import { COMPOSITION_ORDER, buildNetWorthComposition } from '@/lib/netWorthComposition'
 
 const DayMoversSheet = dynamic(() => import('./DayMoversSheet'))
 const YtdBreakdownSection = dynamic(() => import('./YtdBreakdownSection'))
@@ -106,10 +106,15 @@ export default function NetWorthCard({
 
   const canOpenDay = !!(dailyChange && isFinite(dailyChange.pct))
   const canOpenYTD = hasReturn
+  const hasComposition = useMemo(() => buildNetWorthComposition(items).length > 0, [items])
 
   return (
     <>
-      <div className="card card-hero p-5 sm:p-6">
+      <div className={hasComposition
+        ? 'flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)] lg:items-stretch lg:gap-6'
+        : undefined}
+      >
+      <div className="card card-hero p-5 sm:p-6 h-full flex flex-col">
         <div className="flex items-center justify-between mb-3">
           <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">{greeting}</span>
           <div className="relative" ref={pickerRef}>
@@ -227,7 +232,7 @@ export default function NetWorthCard({
         )}
 
         {cashTotal != null && cashTotal > 0 && (
-          <div className="mt-4 pt-3 border-t border-glass-border/50 flex items-center justify-between">
+          <div className="mt-4 lg:mt-auto pt-3 border-t border-glass-border/50 flex items-center justify-between">
             <span className="text-xs flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--accent-cyan)', opacity: 0.6 }} />
               {lang === 'es' ? 'Disponible' : 'Cash available'}
@@ -238,6 +243,7 @@ export default function NetWorthCard({
       </div>
 
       <NetWorthCompositionCard items={items} lang={lang} />
+      </div>
 
       <DayMoversSheet
         open={dayOpen}

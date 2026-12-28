@@ -8,7 +8,7 @@ export default function NetWorthCompositionCard({ items, lang }) {
   if (allocation.length === 0) return null
 
   return (
-    <section className="card p-5 sm:p-6" aria-labelledby="networth-composition-title">
+    <section className="card p-5 sm:p-6 h-full flex flex-col" aria-labelledby="networth-composition-title">
       <h2 id="networth-composition-title" className="text-xs uppercase tracking-wider font-medium mb-2.5" style={{ color: 'var(--text-muted)' }}>
         {lang === 'es' ? 'Composición' : 'Composition'}
       </h2>
@@ -22,7 +22,10 @@ export default function NetWorthCompositionCard({ items, lang }) {
           />
         ))}
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-2">
+      {/* En el teléfono la leyenda sigue en dos columnas. Desde lg la card
+          vive al lado del patrimonio, así que una sola columna evita que
+          nombre y porcentaje queden separados por un hueco enorme. */}
+      <div className="grid grid-cols-2 lg:grid-cols-1 gap-x-5 gap-y-2 lg:gap-y-2.5 lg:mt-1">
         {allocation.map((seg) => (
           <div key={seg.name} className="flex items-center justify-between gap-2 min-w-0">
             <span className="flex items-center gap-1.5 min-w-0">

@@ -1720,7 +1720,7 @@ export default function DashboardPage() {
             una línea. Composición va en su propia card. HOY y YTD abren hojas
             de detalle. Cero cambio de cálculo. */}
         <div className="stagger-1 grid grid-cols-1 gap-4 sm:gap-6">
-          <CardBoundary id="OL-01" className="flex flex-col gap-4 sm:gap-6">
+          <CardBoundary id="OL-01">
             {/* Mientras llegan precios, tasas o el ancla del año, las cifras son
                 parciales (patrimonio y YTD absurdos por unos segundos): se
                 muestra el esqueleto en vez de un número que no es el final. */}

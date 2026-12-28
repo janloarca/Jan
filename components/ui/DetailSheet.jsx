@@ -14,6 +14,7 @@ export default function DetailSheet({
   titleId,
   lang = 'es',
   headerRight = null,
+  size = 'md',
   children,
 }) {
   const trapRef = useFocusTrap(!!open)
@@ -31,7 +32,7 @@ export default function DetailSheet({
     >
       <div
         ref={trapRef}
-        className="modal-glass detail-sheet-panel w-full sm:max-w-lg max-h-[88vh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className={`modal-glass detail-sheet-panel w-full ${size === 'lg' ? 'sm:max-w-3xl' : 'sm:max-w-xl'} max-h-[88vh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden flex justify-center pt-2.5 pb-1" aria-hidden="true">
