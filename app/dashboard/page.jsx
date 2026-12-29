@@ -1025,10 +1025,13 @@ export default function DashboardPage() {
   const chatBenchmarkTwr = useMemo(() => {
     const hasHome = (portfolioItems || []).some((it) => !it.isDebt && getTypeCategory(it) === 'realestate')
     return {
-      twr: benchmarkTwrYtd({ snapshots: augmentedSnapshots, transactions: assetTransactions, items: portfolioItems, convert, baseCurrency, investable: true, computePeriodicReturns }),
+      // Sin vivienda, la tarjeta de Benchmark muestra el YTD del encabezado.
+      twr: !hasHome && returnYTD != null && isFinite(returnYTD)
+        ? returnYTD
+        : benchmarkTwrYtd({ snapshots: augmentedSnapshots, transactions: assetTransactions, items: portfolioItems, convert, baseCurrency, investable: true, computePeriodicReturns }),
       scope: hasHome ? 'investable' : 'all',
     }
-  }, [portfolioItems, augmentedSnapshots, assetTransactions, convert, baseCurrency])
+  }, [portfolioItems, augmentedSnapshots, assetTransactions, convert, baseCurrency, returnYTD])
   const pendingFindings = useMemo(
     () => countPending(suggestionFindings, dismissedIds),
     [suggestionFindings, dismissedIds]

@@ -2455,7 +2455,15 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         if (firstVal > 0 && totalAssets > 0) {
           const firstTs = new Date(first.date).getTime()
           const sinceEndTs = Date.now()
-          const sinceFlows = firstFlowAware ? assetTransactions : assetDietzTransactions
+          // Misma lista que el YTD: sin los flujos ya contenidos en el ancla y
+          // sin los traspasos internos entre cuentas propias.
+          let sinceFlows = flowsAfterAnchor(
+            firstFlowAware ? assetTransactions : assetDietzTransactions,
+            firstTs, convert, baseCurrency,
+          ).flows
+          if (settings?.ledgerAccounts) {
+            sinceFlows = dropInternalLedgerTransfers(sinceFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
+          }
           const twrSince = computePortfolioWindowTWR({
             snapshots: augmentedSnapshots,
             startTs: firstTs,
@@ -3444,10 +3452,14 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // que se restaba dos veces. Acá faltaba en las DOS direcciones (con el ancla
     // del día 4 y con la del 31 del mes anterior), y este número se publica a
     // Amigos: medido con el hook real, un mes que ganó 4.76% imprimía 0%.
-    const mtdFlows = flowsAfterAnchor(
+    let mtdFlows = flowsAfterAnchor(
       (REAL_SNAPSHOT_SOURCES.includes(anchor._source) || anchor._transactional) ? assetTransactions : assetDietzTransactions,
       startTs, convert, baseCurrency,
     ).flows
+    // Un traspaso interno no es aporte externo, tampoco en el mes (se publica a Amigos).
+    if (settings?.ledgerAccounts) {
+      mtdFlows = dropInternalLedgerTransfers(mtdFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
+    }
     const endTsMtd = Date.now()
     const twrMtd = computePortfolioWindowTWR({
       snapshots: augmentedSnapshots,
@@ -3472,7 +3484,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // Crudo: la banda la aplica `boundedPct` al publicar (ver returnYTDRaw).
     // Quien lo MUESTRA lo clampea abajo.
     return pct
-  }, [totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, settings?.ledgerAccounts])
+  }, [totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, settings?.ledgerAccounts, transactions, portfolioItems])
 
   // Lo que se MUESTRA: el mismo MTD acotado a la banda representable.
   const returnMTD = useMemo(
