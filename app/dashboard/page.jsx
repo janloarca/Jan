@@ -166,6 +166,12 @@ const BROKER_INTEGRATIONS_ENABLED = false
 // dos lugares.
 const QUICK_ACTIONS_CARD_ENABLED = false
 
+// Auditoría de lotes y Actividad reciente: OCULTAS, no borradas. Los
+// componentes (LotsAudit, RecentTransactions) y su lógica siguen en el
+// código. Volver cualquiera a `true` remonta esa sección tal cual.
+const LOTS_AUDIT_SECTION_ENABLED = false
+const RECENT_ACTIVITY_SECTION_ENABLED = false
+
 export default function DashboardPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -1844,13 +1850,16 @@ export default function DashboardPage() {
           </ErrorBoundary>
         </SectionCollapse></div>
 
+        {LOTS_AUDIT_SECTION_ENABLED && (
         <div className="stagger-5"><SectionCollapse title={lang === 'es' ? 'Auditoría de lotes' : 'Lots audit'} id="lots-audit" defaultOpen={false}>
           <ErrorBoundary lang={lang}>
             <CardBoundary id="LOT-01"><LotsAudit items={items} lots={lots} lang={lang} onFixLot={updateLot} /></CardBoundary>
           </ErrorBoundary>
         </SectionCollapse></div>
+        )}
 
         {/* ═══ ACTIVIDAD RECIENTE ═══ */}
+        {RECENT_ACTIVITY_SECTION_ENABLED && (
         <div className="stagger-5"><SectionCollapse title={lang === 'es' ? 'Actividad Reciente' : 'Recent Activity'} id="activity" defaultOpen={false}>
           <ErrorBoundary lang={lang}>
             {/* Gross money in vs out — one compact strip (three separate airy cards
@@ -1877,6 +1886,7 @@ export default function DashboardPage() {
                 análisis, no actividad reciente. */}
           </ErrorBoundary>
         </SectionCollapse></div>
+        )}
 
         {/* ═══ METAS ═══ */}
         <div className="stagger-6"><SectionCollapse title={lang === 'es' ? 'Metas' : 'Goals'} id="goals" defaultOpen={!!(goals?.incomeGoal || goals?.portfolioGoal)}>
