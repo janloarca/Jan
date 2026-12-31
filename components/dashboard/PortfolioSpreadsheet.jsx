@@ -295,8 +295,28 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     }
   }
 
-  const now = new Date()
+  // Rollover 2027 (UTC, decisión del COO alineada con #668). `now` se refresca
+  // solo cada minuto y al volver a la pestaña: una Hoja abierta cruza el cambio
+  // de mes/año sin recargar. Antes `new Date()` solo se releía si algo más
+  // provocaba un render, y la lista de años ni siquiera dependía del año.
+  const [clockMs, setClockMs] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = () => setClockMs(Date.now())
+    const id = setInterval(tick, 60 * 1000)
+    const onVisible = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') tick() }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
+    if (typeof window !== 'undefined') window.addEventListener('focus', onVisible)
+    return () => {
+      clearInterval(id)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+      if (typeof window !== 'undefined') window.removeEventListener('focus', onVisible)
+    }
+  }, [])
+  const now = useMemo(() => new Date(clockMs), [clockMs])
   const currentMonthKey = getMonthKey(now)
+  // El año en curso se lee en UTC, igual que currentMonthKey: el año cambia a
+  // las 18:00 GT del 31 de diciembre, junto con el mes actual.
+  const currentYearUtc = now.getUTCFullYear()
 
   // The earliest year the picker offers must reflect what history actually
   // EXISTS, not just what an item's own date claims — a Flex Query import or a
@@ -305,7 +325,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
   // unreliable anyway). Without this, importing years of real history left the
   // year selector still capped at whatever the items themselves implied.
   const earliestYear = useMemo(() => {
-    let earliest = now.getFullYear() - 1
+    let earliest = currentYearUtc - 1
     items.forEach(it => {
       const dateStr = it.acquisitionDate || it.createdAt
       if (dateStr) {
@@ -322,15 +342,15 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
       if (y >= 2000 && y < earliest) earliest = y
     })
     return earliest
-  }, [items, snapshots])
+  }, [items, snapshots, currentYearUtc])
 
   const availableYears = useMemo(() => {
     const years = []
-    for (let y = earliestYear; y <= now.getFullYear(); y++) years.push(y)
+    for (let y = earliestYear; y <= currentYearUtc; y++) years.push(y)
     return years
-  }, [earliestYear])
+  }, [earliestYear, currentYearUtc])
 
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear())
+  const [selectedYear, setSelectedYear] = useState(currentYearUtc)
 
   // 'monthly' = the existing month-by-month matrix for one year. 'yoy' = one
   // column per YEAR instead, reusing every row/footer/export below unchanged
@@ -798,13 +818,31 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     const bucketKeyFor = (it) => `${IBKR_UNKNOWN_KEY_PREFIX}${it.institution || ''}__${getTypeCategory(it)}`
     const cached = historicalItemsRef.current || {}
     const missingMonths = pastMonths.filter(mk => {
-      if (generation > 0 && monthGenRef.current[mk] !== generation) return true
       const monthData = cached[mk]
+      // Revisión COO del rollover 2027: un mes de un año ANTERIOR que ya está
+      // guardado se da por cerrado SIEMPRE, tenga firma o no y coincida o no
+      // la firma. Antes, la invalidación por generación (un snapshot diario
+      // nuevo cambia snapshotSig) y la firma distinta recomputaban y pisaban
+      // los 12 cierres de 2026 con el saldo de hoy (medido en enero 2027).
+      // Un mes de un año anterior SIN doc se sigue calculando como siempre.
+      if (monthData && Object.keys(monthData).length > 0
+        && Number(String(mk).slice(0, 4)) < Number(String(currentMonthKey).slice(0, 4))) return false
+      if (generation > 0 && monthGenRef.current[mk] !== generation) return true
       if (!monthData) return true
+      // Rollover 2027: un mes de un año ANTERIOR que ya está guardado pero SIN
+      // firma (guardado antes de FASE OA) se da por cerrado: la carga
+      // automática no lo recomputa, porque el merge de esa escritura pisaba
+      // cierres guardados (medido: los 12 cierres de 2026 pasaban al saldo de
+      // hoy, y también cuando al mes le faltaba un ítem). Un mes de un año
+      // anterior SIN doc se sigue calculando como siempre. Una firma DISTINTA
+      // (los insumos cambiaron) conserva la invalidación de FASE OA.
+      const priorYearUnsig = !cachedSigRef.current[mk]
+        && Number(String(mk).slice(0, 4)) < Number(String(currentMonthKey).slice(0, 4))
+      if (priorYearUnsig && Object.keys(monthData).length > 0) return false
       // FASE OA: un mes que vino del cache con OTRA firma de insumos (o sin
       // firma) no se da por bueno solo por existir: es el hueco por el que un
       // cupon escrito en otra sesion nunca llegaba a los meses ya guardados.
-      if (!cachedMonthIsCurrent(cachedSigRef.current[mk], inputSig)) return true
+      if (!priorYearUnsig && !cachedMonthIsCurrent(cachedSigRef.current[mk], inputSig)) return true
       const end = monthEndOf(mk)
       const eligible = itemsWithIds.filter(it => {
         const acq = effAcqTs(it)
@@ -935,9 +973,18 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
 
   const handleRecalculate = useCallback(async () => {
     if (recalculating) return
-    const pastMonths = months.filter(mk => mk !== currentMonthKey)
+    // Rollover 2027: Recalcular reemplaza el doc entero de cada mes pasado
+    // (`replace: true`), y para una cuenta sin movimientos la reconstrucción
+    // devuelve el saldo de HOY. En enero eso borraba los cierres guardados de
+    // 2026. Opción elegida: recalcular SOLO los meses del año en curso (UTC),
+    // nunca los de años anteriores. Es más simple y más seguro que pedir
+    // confirmación: el refresh del header dispara este mismo recálculo sin que
+    // el usuario lo pida explícitamente, así que una confirmación ahí sería un
+    // diálogo sorpresa o una puerta que el refresh se saltaría.
+    const recalcYear = String(currentMonthKey).slice(0, 4)
+    const pastMonths = months.filter(mk => mk !== currentMonthKey && String(mk).slice(0, 4) === recalcYear)
     if (!onSaveItemSnapshots || !items || items.length === 0 || pastMonths.length === 0) {
-      setRecalcReport({ error: t('No hay meses pasados que recalcular.', 'There are no past months to recompute.') })
+      setRecalcReport({ error: t('No hay meses pasados de este año que recalcular. Los cierres de años anteriores se conservan.', 'There are no past months of this year to recompute. Prior-year closes are kept.') })
       return
     }
     setRecalculating(true)
@@ -1629,7 +1676,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     URL.revokeObjectURL(url)
   }, [categories, months, currentMonthKey, historicalItems, monthlyTotals, grandTotal, fallbackMonths, selectedYear, lang, viewMode, baseCurrency, closedRowsFor])
 
-  const isCurrentYear = selectedYear === now.getFullYear()
+  const isCurrentYear = selectedYear === currentYearUtc
   const prevMonthKey = months.length >= 2 ? months[months.length - 2] : null
   const prevTotal = prevMonthKey ? monthlyTotals[prevMonthKey] : null
   const monthlyReturn = isCurrentYear && prevTotal && grandTotal > 0 ? ((grandTotal - prevTotal) / prevTotal) * 100 : null
