@@ -66,6 +66,54 @@ function normInst(s) {
   return (s || '').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+// El NAV paralelo de IBKR se guarda sin `institution`. Ese doc solo describe
+// la vista de IBKR. Otra institución no puede usarlo como su propio arranque.
+function shownViewIsIbkr(scopedItems) {
+  const list = scopedItems || []
+  return list.length > 0 && list.every((it) => accountKeyOfItem(it) === 'ibkr')
+}
+
+function brokerNavsForShownInst(snapshots, scopedItems, shownInst) {
+  if (!shownViewIsIbkr(scopedItems)) return []
+  return (snapshots || []).filter((s) => {
+    if (!BROKER_NAV_SOURCES.includes(s._source)) return false
+    if (!s.institution) return true
+    return accountKeyOfItem(s) === 'ibkr' || normInst(s.institution) === shownInst
+  })
+}
+
+function institutionYearAnchor({ snapshots, scopedItems, shownInst, year, convert, baseCurrency }) {
+  const bc = baseCurrency || 'USD'
+  const toBase = (usd) => (convert ? convert(usd, 'USD', bc) : usd)
+  if (shownViewIsIbkr(scopedItems)) {
+    const snap = findYearStartAnchor(brokerNavsForShownInst(snapshots, scopedItems, shownInst), year)
+    if (snap?.date) {
+      const val = snap._source === 'manual' && snap._rawValue != null && snap._rawCurrency === bc
+        ? snap._rawValue
+        : toBase(snapshotAssetsUSD(snap))
+      if (val > 0) return { ts: new Date(snap.date).getTime(), value: val }
+    }
+  }
+  const keys = new Set((scopedItems || []).map((it) => accountKeyOfItem(it)).filter(Boolean))
+  const full = findYearStartAnchor(preferFullPortfolioPerDay(snapshots), year)
+  const accounts = full && full._accountsUSD
+  if (!full?.date || !accounts || typeof accounts !== 'object') return null
+  let sum = 0
+  let hit = false
+  for (const k of keys) {
+    if (accounts[k] != null && Number(accounts[k]) > 0) {
+      sum += Number(accounts[k])
+      hit = true
+    }
+  }
+  if (!hit && accounts[shownInst] != null && Number(accounts[shownInst]) > 0) {
+    sum = Number(accounts[shownInst])
+    hit = true
+  }
+  if (!hit) return null
+  return { ts: new Date(full.date).getTime(), value: toBase(sum) }
+}
+
 // Con muchas instituciones el scroll horizontal deja de alcanzar para
 // encontrar una en particular sin buscar; arriba de este umbral se suma un
 // picker con la lista completa. El scroll+fade de siempre no se toca por
@@ -1389,7 +1437,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           const bc = baseCurrency || 'USD'
           const src = shownInst === 'ALL'
             ? preferFullPortfolioPerDay(snapshots || [])
-            : (snapshots || []).filter((x) => BROKER_NAV_SOURCES.includes(x._source))
+            : brokerNavsForShownInst(snapshots, scopedItems, shownInst)
           for (const d of [...src].sort((a, b) => new Date(a.date) - new Date(b.date))) {
             const ts = new Date(d.date).getTime()
             if (!d._calibrated && ts < dayStart && ts >= dayStart - 5 * 86400000) {
@@ -1432,18 +1480,31 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         // FASE FU: mismo criterio que snapshotData. El ancla de la vista
         // "Todas" nunca debe caer en un doc paralelo de NAV (una sola cuenta
         // haciéndose pasar por el arranque del portafolio completo).
-        const anchorSource = shownInst === 'ALL' ? preferFullPortfolioPerDay(snapshots) : (snapshots || []).filter(s => BROKER_NAV_SOURCES.includes(s._source))
+        // Un NAV sin institution es el doc paralelo de IBKR. Solo la vista
+        // de IBKR puede tomarlo. Cualquier otra institución usa su parte
+        // de _accountsUSD: si no, un banco que arranca el 15 de junio
+        // heredaría el NAV de IBKR.
+        const anchorSource = shownInst === 'ALL'
+          ? preferFullPortfolioPerDay(snapshots)
+          : brokerNavsForShownInst(snapshots, scopedItems, shownInst)
         const anchorSnap = findYearStartAnchor(anchorSource, year)
-        const anchorVal = anchorSnap
-          ? (anchorSnap._source === 'manual' && anchorSnap._rawValue != null && anchorSnap._rawCurrency === bc
-            ? anchorSnap._rawValue
-            : (convert ? convert(snapshotAssetsUSD(anchorSnap), 'USD', bc) : snapshotAssetsUSD(anchorSnap)))
-          : null
+        const scopedAnchor = shownInst === 'ALL' ? null : institutionYearAnchor({
+          snapshots, scopedItems, shownInst, year, convert, baseCurrency: bc,
+        })
+        const anchorVal = shownInst === 'ALL'
+          ? (anchorSnap
+            ? (anchorSnap._source === 'manual' && anchorSnap._rawValue != null && anchorSnap._rawCurrency === bc
+              ? anchorSnap._rawValue
+              : (convert ? convert(snapshotAssetsUSD(anchorSnap), 'USD', bc) : snapshotAssetsUSD(anchorSnap)))
+            : null)
+          : (scopedAnchor ? scopedAnchor.value : null)
         // ONE anchor date for header, chart and tooltip: when the anchor
         // snapshot sits inside the year (Jan 2), the point carries ITS date,
         // not Jan 1 (which read as 31 dic / 1 ene next to the header's
         // "Arranque del año · 2 ene"). A December anchor keeps Jan 1.
-        const anchorTs = anchorSnap && anchorSnap.date ? new Date(anchorSnap.date).getTime() : null
+        const anchorTs = shownInst === 'ALL'
+          ? (anchorSnap && anchorSnap.date ? new Date(anchorSnap.date).getTime() : null)
+          : (scopedAnchor ? scopedAnchor.ts : null)
         const startTs = anchorVal > 0 && anchorTs != null && anchorTs >= yearStart && anchorTs <= pts[0].ts ? anchorTs : yearStart
         pts.unshift({ ts: startTs, date: new Date(startTs), value: anchorVal > 0 ? anchorVal : pts[0].value })
       }
@@ -1510,41 +1571,14 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         anchorTs = ytdStartTs
         anchorVal = Number(ytdStartValue)
       } else if (shownInst !== 'ALL') {
-        const year = new Date().getUTCFullYear()
-        const bc = baseCurrency || 'USD'
-        const toBase = (usd) => (convert ? convert(usd, 'USD', bc) : usd)
-        const keys = new Set((scopedItems || []).map((it) => accountKeyOfItem(it)).filter(Boolean))
-        const navs = (snapshots || []).filter((s) => {
-          if (!BROKER_NAV_SOURCES.includes(s._source)) return false
-          if (!s.institution) return keys.has('ibkr') || keys.has(shownInst)
-          const key = accountKeyOfItem(s)
-          return key === shownInst || keys.has(key) || normInst(s.institution) === shownInst
+        const scopedAnchor = institutionYearAnchor({
+          snapshots, scopedItems, shownInst,
+          year: new Date().getUTCFullYear(),
+          convert, baseCurrency: baseCurrency || 'USD',
         })
-        const anchorSnap = findYearStartAnchor(navs, year)
-        if (anchorSnap?.date) {
-          anchorTs = new Date(anchorSnap.date).getTime()
-          anchorVal = toBase(snapshotAssetsUSD(anchorSnap))
-        } else {
-          const full = findYearStartAnchor(preferFullPortfolioPerDay(snapshots), year)
-          const accounts = full && full._accountsUSD
-          if (full?.date && accounts && typeof accounts === 'object') {
-            let sum = 0
-            let hit = false
-            for (const k of keys) {
-              if (accounts[k] != null && Number(accounts[k]) > 0) {
-                sum += Number(accounts[k])
-                hit = true
-              }
-            }
-            if (!hit && accounts[shownInst] != null && Number(accounts[shownInst]) > 0) {
-              sum = Number(accounts[shownInst])
-              hit = true
-            }
-            if (hit) {
-              anchorTs = new Date(full.date).getTime()
-              anchorVal = toBase(sum)
-            }
-          }
+        if (scopedAnchor) {
+          anchorTs = scopedAnchor.ts
+          anchorVal = scopedAnchor.value
         }
       }
       if (anchorTs != null && anchorVal > 0 && anchorTs < Date.now()
@@ -2435,7 +2469,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   }
 
   return (
-    <div ref={containerRef} className="card p-4 sm:p-5" data-chart-first-ts={chartData[0]?.ts ?? ''} data-chart-first-value={chartData[0]?.value ?? ''} data-chart-points={chartData.length}>
+    <div ref={containerRef} className="card p-4 sm:p-5" data-chart-first-ts={chartData[0]?.ts ?? ''} data-chart-first-value={chartData[0]?.value ?? ''} data-chart-second-ts={chartData[1]?.ts ?? ''} data-chart-points={chartData.length}>
       {/* Tab bar: Value | Performance TWR | Performance MWR (FASE FP).
           Value is untouched. TWR is the frozen anchored series and the
           default return view (the strategy's return, IBKR's headline

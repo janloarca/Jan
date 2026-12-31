@@ -44,12 +44,12 @@ const portfolioSnap = {
   _source: 'daily',
   _accountsUSD: { banco: 2500, ibkr: 7500 },
 }
+// Los NAV reales de IBKR se guardan SIN institution (lib/ibkrSnapshotPlan.js).
 const ibkrNavSnap = {
   date: '2026-12-31',
   totalActivosUSD: 7500,
   netWorthUSD: 7500,
   _source: 'ibkr',
-  institution: 'Interactive Brokers',
 }
 
 function historyFor(count, day) {
@@ -162,6 +162,98 @@ describe.each(INSTANTS)('gráfica AÑO %s', (_label, iso) => {
       expect(Number(card.getAttribute('data-chart-first-value'))).toBeCloseTo(8000, 4)
     })
     assertChart(8000, Date.parse('2026-12-31T12:00:00Z'))
+    const card = document.querySelector('[data-chart-points]')
+    const secondTs = Number(card.getAttribute('data-chart-second-ts'))
+    expect(new Date(secondTs).toISOString().slice(0, 10)).not.toBe('2026-12-31')
+  })
+})
+
+describe('NAV de IBKR sin institution', () => {
+  const iso = '2027-01-01T18:00:00.000Z'
+  // Banco: 2500 → 2523.50 = +0.94%. Si toma el NAV de IBKR (2187.50), sale +15.36%.
+  const bancoLive = { ...banco, currentPrice: 2523.5 }
+  const ibkrLive = { ...ibkr, quantity: 1, currentPrice: 2200, purchasePrice: 2187.5 }
+  const snap = {
+    date: '2026-12-31',
+    totalActivosUSD: 4687.5,
+    netWorthUSD: 4687.5,
+    _source: 'daily',
+    _accountsUSD: { banco: 2500, ibkr: 2187.5 },
+  }
+  const navSinInstitucion = {
+    date: '2026-12-31',
+    totalActivosUSD: 2187.5,
+    netWorthUSD: 2187.5,
+    _source: 'ibkr',
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers({ advanceTimers: true })
+    jest.setSystemTime(new Date(iso))
+  })
+
+  it('la vista del banco ignora ese NAV y muestra su cambio real', async () => {
+    mockHistory([{ ts: Date.UTC(2027, 0, 1, 15), total: 2523.5 }])
+    await renderChart({
+      items: [bancoLive, ibkrLive],
+      snapshots: [snap, navSinInstitucion],
+      ytdStartTs: DEC31,
+      ytdStartValue: 4687.5,
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Banco/ }))
+    await waitFor(() => {
+      const card = document.querySelector('[data-chart-points]')
+      expect(card).toBeTruthy()
+      expect(Number(card.getAttribute('data-chart-first-value'))).toBeCloseTo(2500, 4)
+    })
+    assertChart(2500, DEC31)
+    const text = document.body.textContent || ''
+    expect(text).toMatch(/\+0\.94%/)
+    expect(text).not.toMatch(/\+15\.36%/)
+  })
+
+  it('la vista de IBKR sí usa ese NAV sin institution', async () => {
+    mockHistory([{ ts: Date.UTC(2027, 0, 1, 15), total: 2200 }])
+    await renderChart({
+      items: [bancoLive, ibkrLive],
+      snapshots: [snap, navSinInstitucion],
+      ytdStartTs: DEC31,
+      ytdStartValue: 4687.5,
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Interactive Brokers/ }))
+    await waitFor(() => {
+      const card = document.querySelector('[data-chart-points]')
+      expect(card).toBeTruthy()
+      expect(Number(card.getAttribute('data-chart-first-value'))).toBeCloseTo(2187.5, 4)
+    })
+    assertChart(2187.5, DEC31)
+  })
+
+  it('el 15 de junio el banco sigue arrancando en su propio 31 dic', async () => {
+    jest.setSystemTime(new Date('2027-06-15T18:00:00.000Z'))
+    mockHistory([
+      { ts: Date.UTC(2027, 5, 14, 15), total: 2510 },
+      { ts: Date.UTC(2027, 5, 15, 15), total: 2523.5 },
+    ])
+    await renderChart({
+      items: [bancoLive, ibkrLive],
+      snapshots: [snap, navSinInstitucion],
+      ytdStartTs: DEC31,
+      ytdStartValue: 4687.5,
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Banco/ }))
+    await waitFor(() => {
+      const card = document.querySelector('[data-chart-points]')
+      expect(card).toBeTruthy()
+      expect(Number(card.getAttribute('data-chart-first-value'))).toBeCloseTo(2500, 4)
+    })
+    const card = document.querySelector('[data-chart-points]')
+    expect(Number(card.getAttribute('data-chart-first-value'))).not.toBeCloseTo(2187.5, 1)
+    expect(screen.queryByText('Agrega activos para ver la gráfica.')).toBeNull()
+    const text = document.body.textContent || ''
+    expect(text).not.toMatch(/NaN/)
+    expect(text).toMatch(/\+0\.94%/)
+    expect(text).not.toMatch(/\+15\.36%/)
   })
 })
 
