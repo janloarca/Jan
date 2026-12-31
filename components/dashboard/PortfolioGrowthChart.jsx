@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react'
 import { dayPointLabel, isDateOnlyTs } from '@/lib/dayPointLabel'
 import { formatCurrency, formatCompact, formatAxisTick, formatDate, getItemValue, buildIncomeEvents, isExcludedFromNetWorth, findYearStartAnchor, shouldHoldFlat, hasUnreliableAcqDate, SNAPSHOT_SRC_PRIORITY, BROKER_NAV_SOURCES, computeWindowGrowth, isMarketPriced, effectiveAcqTs, accountKeyOfItem } from './utils'
 import { buildTxEvents, buildCashFlows, rewindableTradeSymbols, brokerAccountTransactions } from '@/lib/portfolioRewind'
@@ -29,9 +29,35 @@ import BusyLabel, { BusyRing } from '@/components/ui/BusyLabel'
 import AmountInput from '@/components/ui/AmountInput'
 import { parseAmount } from '@/lib/numberParse'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import DetailSheet, { InfoButton } from '@/components/ui/DetailSheet'
 
 function polyline(pts) {
   return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
+}
+
+// "4–16 sep" o "6 feb–19 mar". El día se lee en UTC: un punto a medianoche
+// UTC no puede retroceder al día anterior en Guatemala.
+function shortFlowAmount(amount, currency) {
+  const n = Number(amount) || 0
+  const text = formatCurrency(n, currency)
+  return Math.abs(n - Math.round(n)) < 0.005 ? text.replace(/([.,]00)$/, '') : text
+}
+
+function drawdownRangeLabel(start, end, lang) {
+  const part = (point) => {
+    if (!point?.date) return null
+    const d = point.date instanceof Date ? point.date : new Date(point.date)
+    if (Number.isNaN(d.getTime())) return null
+    const month = d.toLocaleDateString(lang === 'es' ? 'es' : 'en-US', { month: 'short', timeZone: 'UTC' })
+      .replace(/\./g, '')
+      .replace(/\bsept\b/i, 'sep')
+    return { day: d.getUTCDate(), month }
+  }
+  const a = part(start)
+  const b = part(end)
+  if (!a || !b) return ''
+  if (a.month === b.month) return `${a.day}–${b.day} ${a.month}`
+  return `${a.day} ${a.month}–${b.day} ${b.month}`
 }
 
 // Canonical institution key: trim, collapse whitespace, case-fold — so casing or
@@ -175,7 +201,11 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     [transactionsProp, debtIds, ledgerIds]
   )
   const [period, setPeriod] = useState('YTD')
+  const [returnInfoOpen, setReturnInfoOpen] = useState(false)
   const [hoverIdx, setHoverIdx] = useState(null)
+  const chartBoxRef = useRef(null)
+  const tipRef = useRef(null)
+  const [tipBox, setTipBox] = useState({ w: 0, h: 0, boxW: 0, boxH: 0 })
   const [dataPoints, setDataPoints] = useState([])
   // Institución a la que pertenecen `dataPoints`. Al cambiar de cuenta el
   // fetch anterior no sirve de forma: un nivel de otro portafolio, aunque
@@ -1371,10 +1401,10 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       }
     }
 
-    if (!ledgerMode && period === 'YTD' && pts.length > 0) {
+    if (!ledgerMode && (period === 'YTD' || period === 'ALL') && pts.length > 0) {
       const year = new Date().getUTCFullYear()
       const yearStart = Date.UTC(year, 0, 1)
-      if (pts[0].ts > yearStart + 86400000) {
+      if (period === 'YTD' && pts[0].ts > yearStart + 86400000) {
         // Anchor the synthetic year-start point on the SAME snapshot the Dietz
         // badge uses (findYearStartAnchor) so card and chart start the year from
         // the same value; converted with this chart's own path so the point stays
@@ -1421,7 +1451,12 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       // ($345,344.80). Ahora, en la vista "Todas", lo anterior al día del
       // ancla del encabezado sale de la serie y el primer punto ES el ancla:
       // misma fecha y mismo valor que el encabezado y el tooltip.
-      if (shownInst === 'ALL' && ytdStartTs && ytdStartTs >= yearStart && ytdStartTs <= Date.now()) {
+      // TODO que empieza este año usa el mismo ancla que AÑO. Si el 1 de enero
+      // solo arrastra el cierre anterior, medir desde ahí y restar otra vez el
+      // movimiento del 2 de enero deja el $ y el % con signos distintos.
+      // Un historial que empezó en un año anterior no se recorta.
+      const allStartsThisYear = period !== 'ALL' || pts[0].ts >= yearStart
+      if (shownInst === 'ALL' && allStartsThisYear && ytdStartTs && ytdStartTs >= yearStart && ytdStartTs <= Date.now()) {
         const startDay = Math.floor(ytdStartTs / 86400000)
         while (pts.length > 1 && Math.floor(pts[0].ts / 86400000) < startDay) pts.shift()
         const v = ytdStartValue > 0 ? ytdStartValue : null
@@ -1518,8 +1553,13 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     [snapshotData]
   )
   const returnTransactions = useMemo(
-    () => (flowAware || apiTransactional) ? (scopedTransactions || []) : (scopedTransactions || []).filter((tx) => tx._source !== 'ibkr'),
-    [flowAware, apiTransactional, scopedTransactions]
+    () => {
+      const base = (flowAware || apiTransactional) ? (scopedTransactions || []) : (scopedTransactions || []).filter((tx) => tx._source !== 'ibkr')
+      return chartFlowsForHeaderYtd(base, transactions, items, {
+        shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
+      })
+    },
+    [flowAware, apiTransactional, scopedTransactions, transactions, items, shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency]
   )
   // Single return series: TWR with the broker's own methodology (chained
   // sub-period returns off the NAV series, external flows at the start of each
@@ -1951,67 +1991,6 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     return { start: ddStart + realStart, end: ddEnd + realStart, pct: maxDd * 100 }
   }, [chartData, apiTransactional, firstRealTs, period])
 
-  const txMarkers = useMemo(() => {
-    if (!scopedTransactions || chartData.length < 2) return []
-    // ONLY real money in and out. A buy or a sell does not change net worth,
-    // it just moves value between cash and shares, so drawing them here filled
-    // the axis with red "sale" flags on a chart about how much you HAVE: a user
-    // with 27 routine sells and a single $10 withdrawal saw a wall of red and
-    // read it as money leaving. Deposits and withdrawals are the only events
-    // that actually move the line for a reason outside the market.
-    const actionTypes = ['DEPOSIT', 'WITHDRAWAL']
-    const startTs = chartData[0].ts
-    const endTs = chartData[chartData.length - 1].ts
-    return scopedTransactions
-      .filter(tx => actionTypes.includes(tx.type))
-      .filter(tx => {
-        const txTs = new Date(tx.date).getTime()
-        return txTs >= startTs && txTs <= endTs
-      })
-      .map(tx => {
-        const txTs = new Date(tx.date).getTime()
-        let closest = 0
-        let minDist = Infinity
-        for (let i = 0; i < chartData.length; i++) {
-          const dist = Math.abs(chartData[i].ts - txTs)
-          if (dist < minDist) { minDist = dist; closest = i }
-        }
-        return { ...tx, chartIdx: closest }
-      })
-      // Aggregate per chart point & direction: several same-day transactions used
-      // to stack N identical triangles on one x — now one marker + "×N" badge.
-      .reduce((acc, tx) => {
-        const isBuy = tx.type === 'BUY' || tx.type === 'DEPOSIT'
-        const key = `${tx.chartIdx}:${isBuy ? 'b' : 's'}`
-        const existing = acc.map.get(key)
-        const isNewAccount = tx._source === 'manual_new_account'
-        if (existing) {
-          existing.count++
-          existing.allNewAccount = existing.allNewAccount && isNewAccount
-        } else {
-          const m = { chartIdx: tx.chartIdx, isBuy, count: 1, allNewAccount: isNewAccount }
-          acc.map.set(key, m)
-          acc.list.push(m)
-        }
-        return acc
-      }, { map: new Map(), list: [] }).list
-      // La causa es un par bilingüe fijo (nunca `t()`, que dependería de
-      // `lang` y forzaría a meterlo en las deps de este memo). "Aporte
-      // registrado"/"Retiro registrado" valen para CUALQUIER DEPOSIT/
-      // WITHDRAWAL sin importar su `_source`, así que nunca afirman de más;
-      // "Cuenta añadida al patrimonio" solo cuando TODO el grupo comparte
-      // ese origen exacto (`allNewAccount`), para no reclamarle una causa
-      // específica a un punto que mezcla movimientos de distinto origen.
-      .map((m) => ({
-        ...m,
-        cause: m.allNewAccount
-          ? { es: 'Cuenta añadida al patrimonio', en: 'Account added to net worth' }
-          : m.isBuy
-            ? { es: 'Aporte registrado', en: 'Contribution recorded' }
-            : { es: 'Retiro registrado', en: 'Withdrawal recorded' },
-      }))
-  }, [scopedTransactions, chartData])
-
   const width = chartWidth
   // 200px on phones — the card stacks header+banner+legend+pills and 260 made it
   // very tall on small screens; buildGeometry takes height as a param.
@@ -2019,12 +1998,12 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   // `pad.top` (rótulo de unidad del eje) y `pad.bottom` (carril propio para los
   // marcadores de dinero que entra y sale). El ÁREA DE TRAZO queda idéntica a la
   // de siempre: la línea se dibuja igual, la card es un poco más alta.
-  const chartHeight = width < 480 ? 218 : 278
+  const chartHeight = width < 480 ? 200 : 260
   // `top` sube de 16 a 26 para que quepa el rótulo de unidad del eje. Repetir el
   // símbolo de moneda en las cinco marcas es tinta que no informa: la unidad se
   // dice UNA vez arriba del eje (la convención de cualquier factsheet) y las
   // marcas quedan siendo solo el número.
-  const pad = { top: 26, right: 16, bottom: 40, left: 52 }
+  const pad = { top: 22, right: 12, bottom: 26, left: 48 }
 
   const step = Math.max(1, Math.floor(chartData.length / 6))
   // FASE SL2 (solo cuenta conciliada). Su serie mezcla cierres de MES (lejos)
@@ -2197,7 +2176,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   })
   const ledgerTwr = ledgerMode && !useCardDay && !ledgerTailPending && ledgerPack?.twr?.pct != null ? ledgerPack.twr : null
   const seriesTwr = !useCardDay && !ledgerMode
-    ? (shownInst === 'ALL' && period === 'YTD' && returnYTD != null && isFinite(returnYTD)
+    ? (shownInst === 'ALL' && (period === 'YTD' || (period === 'ALL' && ytdStartTs && chartData[0] && Math.floor(chartData[0].ts / 86400000) === Math.floor(Number(ytdStartTs) / 86400000))) && returnYTD != null && isFinite(returnYTD)
       ? returnYTD
       : shownInst === 'ALL' && period === 'MTD' && returnMTD != null && isFinite(returnMTD)
       ? returnMTD
@@ -2301,10 +2280,11 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   }, [snapshotRows, onSaveSnapshot, baseCurrency, convert])
 
   const periodSelector = (
-    // Single row with horizontal scroll on mobile (9 pills used to wrap to 2 rows
-    // and fatten the card); desktop unaffected because everything fits.
+    // Una sola fila, también en el teléfono. El modo compacto aprieta el
+    // padding y la letra para que las nueve opciones quepan sin cortarse.
     <SegmentedTabs
       variant="range"
+      compact={chartWidth < 480}
       tabs={periods.map((p) => ({ key: p, label: lang === 'es' ? ({ DAY: 'HOY', '1W': '1S', MTD: 'MES', YTD: 'AÑO', '1Y': '1A', ALL: 'TODO', CUSTOM: 'Rango' }[p] || p) : (p === 'CUSTOM' ? 'Range' : p) }))}
       value={period}
       onChange={(p) => {
@@ -2315,6 +2295,21 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       ariaLabel={t('Período', 'Period')}
     />
   )
+
+  const hp = hoverIdx != null && geo ? geo.points[hoverIdx] : null
+  const hd = hoverIdx != null ? chartData[hoverIdx] : null
+  useLayoutEffect(() => {
+    const box = chartBoxRef.current
+    const tip = tipRef.current
+    if (!box || !tip || hoverIdx == null) return
+    const br = box.getBoundingClientRect()
+    const tr = tip.getBoundingClientRect()
+    setTipBox((prev) => (
+      prev.w === tr.width && prev.h === tr.height && prev.boxW === br.width && prev.boxH === br.height
+        ? prev
+        : { w: tr.width, h: tr.height, boxW: br.width, boxH: br.height }
+    ))
+  }, [hoverIdx, hd?.value, chartWidth, chartHeight, shownMode])
 
   if (loading && chartData.length < 2) {
     return (
@@ -2361,9 +2356,6 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       </div>
     )
   }
-
-  const hp = hoverIdx != null && geo ? geo.points[hoverIdx] : null
-  const hd = hoverIdx != null ? chartData[hoverIdx] : null
 
   return (
     <div ref={containerRef} className="card p-4 sm:p-5">
@@ -2509,32 +2501,41 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           <p className={`${(() => {
             const len = formatCurrency(hd ? hd.value : currentTotal).length
             return len > 17 ? 'text-lg sm:text-2xl' : len > 13 ? 'text-2xl sm:text-3xl' : 'text-3xl'
-          })()} font-bold text-white font-mono tabular-nums max-w-full break-words`}>
+          })()} font-medium font-mono tabular-nums max-w-full break-words`} style={{ color: 'var(--text-primary)' }}>
             {formatCurrency(hd ? hd.value : currentTotal)}
             {debtIds.size > 0 && (
               <span className="text-xs text-slate-500 font-sans font-normal ml-2">{t('solo activos', 'assets only')}</span>
             )}
           </p>
-          <p className="text-sm mt-0.5" style={{ color: displayAbs >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
+          <div className="text-sm mt-0.5 flex items-center flex-wrap gap-x-1" style={{ color: displayAbs >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
             <span className="font-mono tabular-nums"
               title={t('Cambio del valor en este periodo, sin contar aportes. El YTD del encabezado pondera los aportes por tiempo, por eso el % puede diferir.', 'Change in value over this period, net of contributions. The header YTD weights contributions by time, so the % can differ.')}>
               {displayAbs >= 0 ? '+' : ''}{formatCurrency(displayAbs)}
               {ledgerTailPending
-                ? ` (${t('calculando TWR…', 'calculating TWR…')})`
-                : growthPct != null && ` (${growthPct >= 0 ? '+' : ''}${growthPct.toFixed(2)}%${!useCardDay ? ' TWR' : ''})`}
+                ? ` (${t('calculando…', 'calculating…')})`
+                : growthPct != null && ` (${growthPct >= 0 ? '+' : ''}${growthPct.toFixed(2)}%)`}
             </span>
             {/* Never claim "this year" when the measured window starts at the first
                 real data point instead of January. */}
-            <span className="text-slate-500 ml-1">
+            <span className="inline-flex items-center text-slate-500">
               {/* FASE RZ: todos los rangos dicen desde qué fecha miden (la del
                   primer punto visible), en vez de "1W"/"1M"/"ALL" pelados. */}
               {period === 'DAY'
                 ? t('hoy', 'today')
-                : (ledgerMode && ledgerPack?.points?.[0]?.d)
+                : period === 'YTD'
+                  ? t('este año', 'this year')
+                  : (ledgerMode && ledgerPack?.points?.[0]?.d)
                   ? `${t('desde', 'since')} ${formatDate(ledgerPack.points[0].d)}`
                   : (valueRebasedFrom || chartData[0]?.ts)
                   ? `${t('desde', 'since')} ${formatDate(new Date(valueRebasedFrom || chartData[0].ts).toISOString())}`
-                  : period === 'YTD' ? t('este año', 'this year') : t('en el periodo', 'in this period')}
+                  : t('en el periodo', 'in this period')}
+              <span className="inline-flex -my-2.5 -ml-1">
+                <InfoButton
+                  onClick={() => setReturnInfoOpen(true)}
+                  expanded={returnInfoOpen}
+                  label={t('Cómo se lee este cambio', 'How to read this change')}
+                />
+              </span>
             </span>
             {/* FASE IX2. Este rótulo decía "incluye depósitos" y el comentario que
                 tenía encima decía "raw NAV delta - deposits count as growth here",
@@ -2548,15 +2549,10 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                 Ahora el rótulo dice qué se descontó, y solo aparece cuando de
                 verdad se descontó algo (sin aportes en la ventana no hay nada que
                 aclarar). Cero contacto con el número: la fórmula no se tocó. */}
-            {newCapitalPrincipal > 0.005 && (
-              <span className="text-xs text-slate-600 ml-1.5">
-                {t('· sin contar', '· net of')} {formatCurrency(newCapitalPrincipal)} {t('de aportes', 'in contributions')}
-              </span>
-            )}
             {cagrPct != null && (
               <span className="text-xs text-slate-500 ml-1.5 font-mono tabular-nums">≈ {cagrPct >= 0 ? '+' : ''}{cagrPct.toFixed(1)}%/{t('año', 'yr')}</span>
             )}
-          </p>
+          </div>
         </div>
       ) : (
         <div className="mb-3">
@@ -2631,12 +2627,12 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         <p className="text-caption mb-3 flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
           <span aria-hidden="true">↓</span>
           <span>
-            {t('Mayor caída del período', 'Largest drop in the period')}{' '}
-            <span className="font-mono font-medium tabular-nums" style={{ color: 'var(--accent-red)' }}>
-              -{drawdown.pct.toFixed(1)}%
+            {t('Mayor caída', 'Largest drop')}{' '}
+            <span className="font-mono tabular-nums">
+              −{drawdown.pct.toFixed(1)}%
             </span>
             <span className="ml-1">
-              ({chartData[drawdown.start] && formatDate(chartData[drawdown.start].date.toISOString())} → {chartData[drawdown.end] && formatDate(chartData[drawdown.end].date.toISOString())})
+              · {drawdownRangeLabel(chartData[drawdown.start], chartData[drawdown.end], lang)}
             </span>
           </span>
         </p>
@@ -2734,7 +2730,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           esté lista). `pointer-events-none` evita que el hover lea la serie
           vieja mientras tanto. */}
       {geo && (
-        <div className="relative transition-opacity duration-200"
+        <div ref={chartBoxRef} className="relative transition-opacity duration-200"
           style={switching ? { opacity: 0.45, pointerEvents: 'none' } : undefined}>
           <svg role="img" aria-label={t('Gráfico de crecimiento del portafolio', 'Portfolio growth chart')} viewBox={`0 0 ${width} ${chartHeight}`} className="w-full" preserveAspectRatio="xMidYMid meet"
             onMouseLeave={() => setHoverIdx(null)}
@@ -2777,7 +2773,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
               const collidesWithBaseline = isPerf && Math.abs(tk.y - geo.baselineY) < 12
               return (
                 <g key={i}>
-                  <line x1={pad.left} y1={tk.y} x2={width - pad.right} y2={tk.y} stroke="var(--border-hairline)" strokeDasharray="4 4" strokeOpacity="0.9" />
+                  <line x1={pad.left} y1={tk.y} x2={width - pad.right} y2={tk.y} stroke="var(--border-hairline)" strokeOpacity="0.55" />
                   {!collidesWithBaseline && (
                     <text x={pad.left - 8} y={tk.y + 4} textAnchor="end" fill="var(--text-muted)" fontSize="10" className="font-mono"
                       style={{ fontVariantNumeric: 'tabular-nums lining-nums', fontFamily: "'IBM Plex Mono', monospace" }}>
@@ -2889,39 +2885,6 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                   <path d={polyline(contributionGeoPoints)} fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="6 3" opacity="0.5" />
                 )}
 
-                {/* Transaction markers (aggregated: one triangle per point+direction) */}
-                {/* Carril propio, separado del piso del eje. Antes los triángulos
-                    colgaban pegados a la última línea de la cuadrícula, así que se
-                    leían como parte de la serie; ahora viven en la banda que
-                    `pad.bottom` reserva para ellos, con aire arriba y abajo.
-                    El `×N` sube de 8px a 12px: 8px queda por debajo del piso de
-                    legibilidad de Chartability, y ese contador es la única pista
-                    de que un punto agrupa varios movimientos. */}
-                {txMarkers.map((m, i) => {
-                  const pt = geo.points[m.chartIdx]
-                  if (!pt) return null
-                  const markerY = chartHeight - pad.bottom
-                  const color = m.isBuy ? 'var(--accent-green)' : 'var(--text-negative)'
-                  const causeText = m.cause[lang === 'es' ? 'es' : 'en']
-                  return (
-                    <g key={i}>
-                      {/* `<title>` nativo: hover en mouse Y lector de pantalla,
-                          sin JS ni estado propio. El slot de tacto (tooltip de
-                          `hd`/`hp` más abajo) cubre el caso táctil. */}
-                      <polygon
-                        points={m.isBuy
-                          ? `${pt.x},${markerY + 6} ${pt.x - 4},${markerY + 14} ${pt.x + 4},${markerY + 14}`
-                          : `${pt.x},${markerY + 14} ${pt.x - 4},${markerY + 6} ${pt.x + 4},${markerY + 6}`}
-                        fill={color} opacity="0.6">
-                        <title>{causeText}</title>
-                      </polygon>
-                      {m.count > 1 && (
-                        <text x={pt.x + 6} y={markerY + 15} fill={color} fontSize="12" opacity="0.9"
-                          style={{ fontVariantNumeric: 'tabular-nums lining-nums', fontFamily: "'IBM Plex Mono', monospace" }}>×{m.count}</text>
-                      )}
-                    </g>
-                  )
-                })}
               </>
             ) : (
               <>
@@ -2985,80 +2948,85 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
             )}
           </svg>
 
-          {/* Hover tooltip */}
-          {hd && hp && (
-            <div className="absolute pointer-events-none text-white text-xs rounded-lg px-3 py-2 z-10"
-              style={{
-                background: 'var(--bg-card)',
-                backdropFilter: 'var(--glass-blur)',
-                WebkitBackdropFilter: 'var(--glass-blur)',
-                border: 'var(--glass-border)',
-                boxShadow: 'var(--shadow-elevated)',
-                left: `${Math.min(85, Math.max(15, (hp.x / width) * 100))}%`,
-                // Flip below the point when it sits in the top third — the tooltip
-                // used to clip past the top of the chart there.
-                top: hp.y < chartHeight / 3
-                  ? `${(hp.y / chartHeight) * 100 + 8}%`
-                  : `${(hp.y / chartHeight) * 100 - 14}%`,
-                transform: hp.y < chartHeight / 3 ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
-              }}>
-              {shownMode === 'value' ? (
-                <>
-                  <div className="font-bold">{formatCurrency(hd.value)}</div>
-                  <div className="text-slate-400">{formatTooltipDate(hd.date)}</div>
-                  {/* El punto tocado coincide con un marcador ▲/▼: repetir su
-                      causa acá es lo único que funciona al tacto, donde no
-                      hay hover para el `<title>` nativo del polígono. */}
-                  {(() => {
-                    const marker = txMarkers.find((m) => m.chartIdx === hoverIdx)
-                    if (!marker) return null
-                    return (
-                      <div style={{ color: marker.isBuy ? 'var(--accent-green)' : 'var(--text-negative)' }}>
-                        {marker.isBuy ? '▲' : '▼'} {marker.cause[lang === 'es' ? 'es' : 'en']}
-                      </div>
-                    )
-                  })()}
-                  {hoverIdx > 0 && (() => {
-                    const prev = chartData[hoverIdx - 1]
-                    const chg = hd.value - prev.value
-                    const chgPct = prev.value > 0 ? (chg / prev.value) * 100 : 0
-                    return (
-                      <div style={{ color: chg >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
-                        {chg >= 0 ? '+' : ''}{formatCurrency(chg)} ({chgPct >= 0 ? '+' : ''}{chgPct.toFixed(2)}%)
-                      </div>
-                    )
-                  })()}
-                  {(() => {
-                    const chgFromStart = hd.value - firstVal
-                    const chgPctFromStart = firstVal > 0 ? (chgFromStart / firstVal) * 100 : 0
-                    return (
-                      <div className="text-slate-500">
-                        {chgFromStart >= 0 ? '+' : ''}{formatCurrency(chgFromStart)} ({chgPctFromStart >= 0 ? '+' : ''}{chgPctFromStart.toFixed(2)}%) {t('desde inicio', 'from start')}
-                      </div>
-                    )
-                  })()}
-                </>
-              ) : (
-                <>
-                  <div className="font-bold" style={{ color: (activeReturnData[hoverIdx] ?? 0) >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
-                    {t('Portafolio', 'Portfolio')}: {(activeReturnData[hoverIdx] ?? 0) >= 0 ? '+' : ''}{(activeReturnData[hoverIdx] ?? 0).toFixed(2)}%
-                  </div>
-                  <div className="text-slate-300">{formatCurrency(hd.value)}</div>
-                  <div className="text-slate-500">{formatTooltipDate(hd.date)}</div>
-                </>
-              )}
-            </div>
-          )}
+          {/* Hover tooltip. El ancho es el del texto: un left en porcentaje
+              cerca del borde dejaba al globo 40px y partía cada cifra. */}
+          {hd && hp && (() => {
+            const boxW = tipBox.boxW || width
+            const boxH = tipBox.boxH || chartHeight
+            const tipW = tipBox.w || 132
+            const tipH = tipBox.h || 58
+            const pointX = (hp.x / width) * boxW
+            const pointY = (hp.y / chartHeight) * boxH
+            const gap = 10
+            const edge = 4
+            let left = pointX - tipW / 2
+            if (pointX > boxW * 0.62) left = pointX - gap - tipW
+            else if (pointX < boxW * 0.38) left = pointX + gap
+            left = Math.max(edge, Math.min(left, boxW - tipW - edge))
+            let top = pointY - gap - tipH
+            if (top < edge) top = pointY + gap
+            top = Math.max(edge, Math.min(top, boxH - tipH - edge))
+            const day = chartData[hoverIdx]
+            let inn = 0
+            let out = 0
+            if (shownMode === 'value' && day && scopedTransactions) {
+              const key = new Date(day.ts).toISOString().slice(0, 10)
+              for (const tx of scopedTransactions) {
+                if (tx.type !== 'DEPOSIT' && tx.type !== 'WITHDRAWAL') continue
+                if (String(tx.date || '').slice(0, 10) !== key) continue
+                const raw = Math.abs(Number(tx.totalAmount ?? tx.amount ?? 0)) || 0
+                const amt = convert ? convert(raw, tx.currency || 'USD', baseCurrency || 'USD') : raw
+                if (tx.type === 'DEPOSIT') inn += amt
+                else out += amt
+              }
+            }
+            const flowLine = inn > 0 || out > 0
+              ? [
+                  inn > 0 ? `${t('Entraron', 'In')} ${shortFlowAmount(inn, baseCurrency)}` : '',
+                  out > 0 ? `${t('Salieron', 'Out')} ${shortFlowAmount(out, baseCurrency)}` : '',
+                ].filter(Boolean).join(' · ')
+              : ''
+            return (
+              <div
+                ref={tipRef}
+                className="absolute pointer-events-none z-10 rounded-lg px-2.5 py-1.5 text-xs leading-snug"
+                style={{
+                  background: 'var(--bg-card)',
+                  backdropFilter: 'var(--glass-blur)',
+                  WebkitBackdropFilter: 'var(--glass-blur)',
+                  border: 'var(--glass-border)',
+                  boxShadow: 'var(--shadow-elevated)',
+                  left,
+                  top,
+                  width: 'max-content',
+                  maxWidth: Math.max(120, boxW - edge * 2),
+                }}
+              >
+                {shownMode === 'value' ? (
+                  <>
+                    <div className="font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{formatCurrency(hd.value)}</div>
+                    <div className="whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{formatTooltipDate(hd.date)}</div>
+                    {flowLine && (
+                      <div className="whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{flowLine}</div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="font-semibold tabular-nums whitespace-nowrap" style={{ color: (activeReturnData[hoverIdx] ?? 0) >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
+                      {(activeReturnData[hoverIdx] ?? 0) >= 0 ? '+' : ''}{(activeReturnData[hoverIdx] ?? 0).toFixed(2)}%
+                    </div>
+                    <div className="whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{formatTooltipDate(hd.date)}</div>
+                  </>
+                )}
+              </div>
+            )
+          })()}
         </div>
       )}
 
       {/* Legend + Period selector */}
-      {shownMode === 'value' && (
+      {shownMode === 'value' && (splitIdx > 0 || (showContributions && contributionLine)) && (
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-2 text-xs text-slate-500">
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 rounded-full inline-block" style={{ backgroundColor: 'var(--accent-blue)' }} />
-            {t('Valor actual', 'Current value')}
-          </span>
           {splitIdx > 0 && (
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-0.5 rounded-full inline-block opacity-70" style={{ backgroundColor: 'var(--text-muted)', borderBottom: '1px dashed' }} />
@@ -3069,13 +3037,6 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-0.5 rounded-full inline-block opacity-50" style={{ backgroundColor: 'var(--text-muted)', borderBottom: '1px dashed' }} />
               {t('Capital invertido (lo que has puesto, no lo que vale)', 'Invested capital (what you\'ve put in, not what it\'s worth)')}
-            </span>
-          )}
-          {/* The floor triangles were never explained anywhere */}
-          {txMarkers.length > 0 && (
-            <span className="flex items-center gap-1">
-              <span style={{ color: 'var(--accent-green)' }}>▲</span>{t('Entró dinero', 'Money in')}
-              <span className="ml-1" style={{ color: 'var(--text-negative)' }}>▼</span>{t('Salió dinero', 'Money out')}
             </span>
           )}
         </div>
@@ -3095,6 +3056,21 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       <div className="flex justify-center mt-2">
         {periodSelector}
       </div>
+
+      <DetailSheet
+        open={returnInfoOpen}
+        onClose={() => setReturnInfoOpen(false)}
+        title={t('Cómo se lee este cambio', 'How to read this change')}
+        titleId="chart-return-info-title"
+        lang={lang}
+      >
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          {t(
+            'El monto es lo que ganó o perdió el portafolio en este periodo. El porcentaje mide ese rendimiento sin contar el dinero que entró o salió, para que un depósito no parezca una ganancia.',
+            'The amount is what the portfolio gained or lost in this period. The percentage measures that return without counting money that came in or went out, so a deposit does not look like a gain.'
+          )}
+        </p>
+      </DetailSheet>
 
       {/* Custom date range inputs */}
       {showCustomRange && period === 'CUSTOM' && (
