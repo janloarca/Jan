@@ -30,16 +30,19 @@ export default function SegmentedTabs({
   ariaLabel,
   className = '',
   wrap = false,
+  // Nueve períodos en un teléfono: menos aire y letra un punto más chica,
+  // para que la fila entera quepa sin cortar TODO ni Rango.
+  compact = false,
 }) {
   const fade = useEdgeFade([value, tabs.length, ...deps])
-  const pad = variant === 'range' ? 'px-3 py-1.5' : 'px-3 py-1.5'
+  const pad = compact ? 'px-1.5 py-1' : 'px-3 py-1.5'
 
   return (
     <div
       ref={fade.ref}
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex items-center gap-0.5 p-1 rounded-[10px] max-w-full ${wrap ? 'flex-wrap justify-center' : 'overflow-x-auto'} ${className}`}
+      className={`flex items-center ${compact ? 'gap-0 p-0.5' : 'gap-0.5 p-1'} rounded-[10px] max-w-full ${wrap ? 'flex-wrap justify-center' : 'overflow-x-auto'} ${className}`}
       style={{ backgroundColor: 'var(--bg-subtle)', ...fade.maskStyle }}
     >
       {tabs.map((tb) => {
@@ -52,7 +55,7 @@ export default function SegmentedTabs({
             onClick={() => onChange(tb.key)}
             title={tb.title}
             // min-h-[28px]: ver la nota de SC 2.5.8 arriba.
-            className={`${pad} min-h-[28px] text-caption font-medium rounded-md transition-all whitespace-nowrap shrink-0`}
+            className={`${pad} min-h-[28px] ${compact ? 'text-[11px]' : 'text-caption'} font-medium rounded-md transition-all whitespace-nowrap shrink-0`}
             style={active
               ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', boxShadow: 'var(--shadow-card)' }
               : { color: 'var(--text-secondary)' }}

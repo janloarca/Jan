@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react'
 import { dayPointLabel, isDateOnlyTs } from '@/lib/dayPointLabel'
 import { formatCurrency, formatCompact, formatAxisTick, formatDate, getItemValue, buildIncomeEvents, isExcludedFromNetWorth, findYearStartAnchor, shouldHoldFlat, hasUnreliableAcqDate, SNAPSHOT_SRC_PRIORITY, BROKER_NAV_SOURCES, computeWindowGrowth, isMarketPriced, effectiveAcqTs, accountKeyOfItem } from './utils'
 import { buildTxEvents, buildCashFlows, rewindableTradeSymbols, brokerAccountTransactions } from '@/lib/portfolioRewind'
@@ -37,6 +37,12 @@ function polyline(pts) {
 
 // "4–16 sep" o "6 feb–19 mar". El día se lee en UTC: un punto a medianoche
 // UTC no puede retroceder al día anterior en Guatemala.
+function shortFlowAmount(amount, currency) {
+  const n = Number(amount) || 0
+  const text = formatCurrency(n, currency)
+  return Math.abs(n - Math.round(n)) < 0.005 ? text.replace(/([.,]00)$/, '') : text
+}
+
 function drawdownRangeLabel(start, end, lang) {
   const part = (point) => {
     if (!point?.date) return null
@@ -197,6 +203,9 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   const [period, setPeriod] = useState('YTD')
   const [returnInfoOpen, setReturnInfoOpen] = useState(false)
   const [hoverIdx, setHoverIdx] = useState(null)
+  const chartBoxRef = useRef(null)
+  const tipRef = useRef(null)
+  const [tipBox, setTipBox] = useState({ w: 0, h: 0, boxW: 0, boxH: 0 })
   const [dataPoints, setDataPoints] = useState([])
   // Institución a la que pertenecen `dataPoints`. Al cambiar de cuenta el
   // fetch anterior no sirve de forma: un nivel de otro portafolio, aunque
@@ -2271,10 +2280,11 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   }, [snapshotRows, onSaveSnapshot, baseCurrency, convert])
 
   const periodSelector = (
-    // En el teléfono las nueve pastillas no caben en una fila: TODO y Rango
-    // quedaban cortados. Se envuelven, centradas, sin scroll horizontal.
+    // Una sola fila, también en el teléfono. El modo compacto aprieta el
+    // padding y la letra para que las nueve opciones quepan sin cortarse.
     <SegmentedTabs
       variant="range"
+      compact={chartWidth < 480}
       tabs={periods.map((p) => ({ key: p, label: lang === 'es' ? ({ DAY: 'HOY', '1W': '1S', MTD: 'MES', YTD: 'AÑO', '1Y': '1A', ALL: 'TODO', CUSTOM: 'Rango' }[p] || p) : (p === 'CUSTOM' ? 'Range' : p) }))}
       value={period}
       onChange={(p) => {
@@ -2283,9 +2293,23 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       }}
       deps={[lang, periods.length]}
       ariaLabel={t('Período', 'Period')}
-      wrap
     />
   )
+
+  const hp = hoverIdx != null && geo ? geo.points[hoverIdx] : null
+  const hd = hoverIdx != null ? chartData[hoverIdx] : null
+  useLayoutEffect(() => {
+    const box = chartBoxRef.current
+    const tip = tipRef.current
+    if (!box || !tip || hoverIdx == null) return
+    const br = box.getBoundingClientRect()
+    const tr = tip.getBoundingClientRect()
+    setTipBox((prev) => (
+      prev.w === tr.width && prev.h === tr.height && prev.boxW === br.width && prev.boxH === br.height
+        ? prev
+        : { w: tr.width, h: tr.height, boxW: br.width, boxH: br.height }
+    ))
+  }, [hoverIdx, hd?.value, chartWidth, chartHeight, shownMode])
 
   if (loading && chartData.length < 2) {
     return (
@@ -2332,9 +2356,6 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       </div>
     )
   }
-
-  const hp = hoverIdx != null && geo ? geo.points[hoverIdx] : null
-  const hd = hoverIdx != null ? chartData[hoverIdx] : null
 
   return (
     <div ref={containerRef} className="card p-4 sm:p-5">
@@ -2709,7 +2730,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           esté lista). `pointer-events-none` evita que el hover lea la serie
           vieja mientras tanto. */}
       {geo && (
-        <div className="relative transition-opacity duration-200"
+        <div ref={chartBoxRef} className="relative transition-opacity duration-200"
           style={switching ? { opacity: 0.45, pointerEvents: 'none' } : undefined}>
           <svg role="img" aria-label={t('Gráfico de crecimiento del portafolio', 'Portfolio growth chart')} viewBox={`0 0 ${width} ${chartHeight}`} className="w-full" preserveAspectRatio="xMidYMid meet"
             onMouseLeave={() => setHoverIdx(null)}
@@ -2927,84 +2948,79 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
             )}
           </svg>
 
-          {/* Hover tooltip */}
-          {hd && hp && (
-            <div className="absolute pointer-events-none text-white text-xs rounded-lg px-3 py-2 z-10"
-              style={{
-                background: 'var(--bg-card)',
-                backdropFilter: 'var(--glass-blur)',
-                WebkitBackdropFilter: 'var(--glass-blur)',
-                border: 'var(--glass-border)',
-                boxShadow: 'var(--shadow-elevated)',
-                left: `${Math.min(85, Math.max(15, (hp.x / width) * 100))}%`,
-                // Flip below the point when it sits in the top third — the tooltip
-                // used to clip past the top of the chart there.
-                top: hp.y < chartHeight / 3
-                  ? `${(hp.y / chartHeight) * 100 + 8}%`
-                  : `${(hp.y / chartHeight) * 100 - 14}%`,
-                transform: hp.y < chartHeight / 3 ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
-              }}>
-              {shownMode === 'value' ? (
-                <>
-                  <div className="font-bold">{formatCurrency(hd.value)}</div>
-                  <div className="text-slate-400">{formatTooltipDate(hd.date)}</div>
-                  {/* El punto tocado coincide con un marcador ▲/▼: repetir su
-                      causa acá es lo único que funciona al tacto, donde no
-                      hay hover para el `<title>` nativo del polígono. */}
-                  {(() => {
-                    const day = chartData[hoverIdx]
-                    if (!day || !scopedTransactions) return null
-                    const key = new Date(day.ts).toISOString().slice(0, 10)
-                    let inn = 0
-                    let out = 0
-                    for (const tx of scopedTransactions) {
-                      if (tx.type !== 'DEPOSIT' && tx.type !== 'WITHDRAWAL') continue
-                      if (String(tx.date || '').slice(0, 10) !== key) continue
-                      const raw = Math.abs(Number(tx.totalAmount ?? tx.amount ?? 0)) || 0
-                      const amt = convert ? convert(raw, tx.currency || 'USD', baseCurrency || 'USD') : raw
-                      if (tx.type === 'DEPOSIT') inn += amt
-                      else out += amt
-                    }
-                    if (!(inn > 0) && !(out > 0)) return null
-                    return (
-                      <div className="text-[11px] whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>
-                        {inn > 0 ? `${t('Entraron', 'In')} ${formatCurrency(inn)}` : ''}
-                        {inn > 0 && out > 0 ? ' · ' : ''}
-                        {out > 0 ? `${t('Salieron', 'Out')} ${formatCurrency(out)}` : ''}
-                      </div>
-                    )
-                  })()}
-                  {hoverIdx > 0 && (() => {
-                    const prev = chartData[hoverIdx - 1]
-                    const chg = hd.value - prev.value
-                    const chgPct = prev.value > 0 ? (chg / prev.value) * 100 : 0
-                    return (
-                      <div style={{ color: chg >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
-                        {chg >= 0 ? '+' : ''}{formatCurrency(chg)} ({chgPct >= 0 ? '+' : ''}{chgPct.toFixed(2)}%)
-                      </div>
-                    )
-                  })()}
-                  {(() => {
-                    const chgFromStart = hd.value - firstVal
-                    const chgPctFromStart = firstVal > 0 ? (chgFromStart / firstVal) * 100 : 0
-                    return (
-                      <div className="text-slate-500">
-                        {chgFromStart >= 0 ? '+' : ''}{formatCurrency(chgFromStart)} ({chgPctFromStart >= 0 ? '+' : ''}{chgPctFromStart.toFixed(2)}%) {t('desde inicio', 'from start')}
-                      </div>
-                    )
-                  })()}
-                </>
-              ) : (
-                <>
-                  <div className="font-bold" style={{ color: (activeReturnData[hoverIdx] ?? 0) >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
-                    {t('Portafolio', 'Portfolio')}: {(activeReturnData[hoverIdx] ?? 0) >= 0 ? '+' : ''}{(activeReturnData[hoverIdx] ?? 0).toFixed(2)}%
-                  </div>
-                  <div className="text-slate-300">{formatCurrency(hd.value)}</div>
-                  <div className="text-slate-500">{formatTooltipDate(hd.date)}</div>
-                </>
-              )}
-            </div>
-          )}
+          {/* Hover tooltip. El ancho es el del texto: un left en porcentaje
+              cerca del borde dejaba al globo 40px y partía cada cifra. */}
+          {hd && hp && (() => {
+            const boxW = tipBox.boxW || width
+            const boxH = tipBox.boxH || chartHeight
+            const tipW = tipBox.w || 132
+            const tipH = tipBox.h || 58
+            const pointX = (hp.x / width) * boxW
+            const pointY = (hp.y / chartHeight) * boxH
+            const gap = 10
+            const edge = 4
+            let left = pointX - tipW / 2
+            if (pointX > boxW * 0.62) left = pointX - gap - tipW
+            else if (pointX < boxW * 0.38) left = pointX + gap
+            left = Math.max(edge, Math.min(left, boxW - tipW - edge))
+            let top = pointY - gap - tipH
+            if (top < edge) top = pointY + gap
+            top = Math.max(edge, Math.min(top, boxH - tipH - edge))
+            const day = chartData[hoverIdx]
+            let inn = 0
+            let out = 0
+            if (shownMode === 'value' && day && scopedTransactions) {
+              const key = new Date(day.ts).toISOString().slice(0, 10)
+              for (const tx of scopedTransactions) {
+                if (tx.type !== 'DEPOSIT' && tx.type !== 'WITHDRAWAL') continue
+                if (String(tx.date || '').slice(0, 10) !== key) continue
+                const raw = Math.abs(Number(tx.totalAmount ?? tx.amount ?? 0)) || 0
+                const amt = convert ? convert(raw, tx.currency || 'USD', baseCurrency || 'USD') : raw
+                if (tx.type === 'DEPOSIT') inn += amt
+                else out += amt
+              }
+            }
+            const flowLine = inn > 0 || out > 0
+              ? [
+                  inn > 0 ? `${t('Entraron', 'In')} ${shortFlowAmount(inn, baseCurrency)}` : '',
+                  out > 0 ? `${t('Salieron', 'Out')} ${shortFlowAmount(out, baseCurrency)}` : '',
+                ].filter(Boolean).join(' · ')
+              : ''
+            return (
+              <div
+                ref={tipRef}
+                className="absolute pointer-events-none z-10 rounded-lg px-2.5 py-1.5 text-xs leading-snug"
+                style={{
+                  background: 'var(--bg-card)',
+                  backdropFilter: 'var(--glass-blur)',
+                  WebkitBackdropFilter: 'var(--glass-blur)',
+                  border: 'var(--glass-border)',
+                  boxShadow: 'var(--shadow-elevated)',
+                  left,
+                  top,
+                  width: 'max-content',
+                  maxWidth: Math.max(120, boxW - edge * 2),
+                }}
+              >
+                {shownMode === 'value' ? (
+                  <>
+                    <div className="font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{formatCurrency(hd.value)}</div>
+                    <div className="whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{formatTooltipDate(hd.date)}</div>
+                    {flowLine && (
+                      <div className="whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{flowLine}</div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="font-semibold tabular-nums whitespace-nowrap" style={{ color: (activeReturnData[hoverIdx] ?? 0) >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
+                      {(activeReturnData[hoverIdx] ?? 0) >= 0 ? '+' : ''}{(activeReturnData[hoverIdx] ?? 0).toFixed(2)}%
+                    </div>
+                    <div className="whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{formatTooltipDate(hd.date)}</div>
+                  </>
+                )}
+              </div>
+            )
+          })()}
         </div>
       )}
 
