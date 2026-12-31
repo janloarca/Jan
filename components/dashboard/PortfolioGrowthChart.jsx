@@ -1476,6 +1476,30 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       }
     }
 
+    // 1 de enero: AÑO tira los puntos anteriores al 1, y el ancla del
+    // encabezado puede ser el cierre del 31 de diciembre (todavía no hay un
+    // 2 de enero). Sin volver a poner ese ancla, la serie queda con un solo
+    // punto vivo y la tarjeta dice "Agrega activos".
+    if (!ledgerMode && period === 'YTD' && ytdStartTs != null && Number(ytdStartValue) > 0
+      && ytdStartTs < Date.now()
+      && (pts.length === 0 || pts[0].ts > ytdStartTs + 3600000)) {
+      pts.unshift({ ts: ytdStartTs, date: new Date(ytdStartTs), value: ytdStartValue })
+    } else if (!ledgerMode && period === 'YTD' && shownInst !== 'ALL') {
+      const year = new Date().getUTCFullYear()
+      const anchorSnap = findYearStartAnchor(
+        (snapshots || []).filter((s) => BROKER_NAV_SOURCES.includes(s._source)),
+        year,
+      )
+      const anchorTs = anchorSnap?.date ? new Date(anchorSnap.date).getTime() : null
+      const anchorVal = anchorSnap
+        ? (convert ? convert(snapshotAssetsUSD(anchorSnap), 'USD', baseCurrency || 'USD') : snapshotAssetsUSD(anchorSnap))
+        : null
+      if (anchorTs != null && anchorVal > 0 && anchorTs < Date.now()
+        && (pts.length === 0 || pts[0].ts > anchorTs + 3600000)) {
+        pts.unshift({ ts: anchorTs, date: new Date(anchorTs), value: anchorVal })
+      }
+    }
+
     if (currentTotal > 0) {
       const now = Date.now()
       const last = pts[pts.length - 1]
