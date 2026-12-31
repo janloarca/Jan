@@ -80,6 +80,10 @@ export default function AddFinanceTransactionModal({ onClose, onAdd, lang = 'es'
       setError(t('No se pudo guardar. Revisa tu conexión e intenta de nuevo.', 'Could not save. Check your connection and try again.'))
       return
     }
+    try {
+      const { trackUsageAction } = await import('@/lib/usageAnalytics/bus')
+      trackUsageAction('log_modal')
+    } catch { /* la analítica no puede impedir el cierre */ }
     onClose()
   }
 

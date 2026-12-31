@@ -942,6 +942,12 @@ export default function FileImportModal({ onClose, onImportItems, onImportTransa
       }
     }
 
+    if (success > 0) {
+      try {
+        const { trackUsageAction } = await import('@/lib/usageAnalytics/bus')
+        trackUsageAction('import')
+      } catch { /* la analítica no puede tumbar un import ya escrito */ }
+    }
     setResult({
       success, failed, updated, learned, netted,
       total: biData.transactions.length,

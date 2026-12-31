@@ -248,7 +248,10 @@ export default function FinanceTransactionList({ transactions, onDelete, onRecat
               { key: 'EXPENSE', label: t('Gastos', 'Expenses') },
             ]}
             value={filter}
-            onChange={setFilter}
+            onChange={(next) => {
+              setFilter(next)
+              import('@/lib/usageAnalytics/bus').then(({ trackUsageAction }) => trackUsageAction('filter')).catch(() => {})
+            }}
             deps={[lang]}
             ariaLabel={t('Filtrar movimientos', 'Filter transactions')}
             className="shrink-0"
@@ -257,6 +260,10 @@ export default function FinanceTransactionList({ transactions, onDelete, onRecat
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
+            onBlur={() => {
+              if (!search) return
+              import('@/lib/usageAnalytics/bus').then(({ trackUsageAction }) => trackUsageAction('search')).catch(() => {})
+            }}
             placeholder={t('Buscar...', 'Search...')}
             className="px-3 py-1.5 bg-theme-base border border-glass-border rounded-lg text-xs focus:outline-none focus:border-blue-500/50 w-full sm:w-36"
             style={{ color: 'var(--text-primary)' }}
