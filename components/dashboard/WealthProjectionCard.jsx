@@ -94,7 +94,7 @@ export default function WealthProjectionCard({
 }) {
   const t = useCallback((es, en) => (lang === 'es' ? es : en), [lang])
   const months = lang === 'es' ? MONTHS_ES : MONTHS_EN
-  const year = today.getUTCFullYear()
+  const year = today.getFullYear()
   const fromMonth = firstPlannedMonth(year, today)
 
   const rawSig = JSON.stringify(rawPlan || null)

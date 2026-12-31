@@ -13,10 +13,14 @@ export function useSpreadsheetContext({ items, netWorth, transactions, financeTr
 
     let incomeMonthly = 0
     let expensesMonthly = 0
+    // Mes LOCAL por prefijo 'YYYY-MM', nunca `new Date(tx.date)`: esa forma es
+    // medianoche UTC y en Guatemala el día 1 cae el mes anterior, así que
+    // INCOME_MONTHLY perdía el salario del 1 y, sin tope superior, enero se
+    // colaba en diciembre. Misma convención que lib/financeMonth.js.
     const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     ;(financeTransactions || []).forEach(tx => {
-      if (!tx.date || new Date(tx.date) < monthStart) return
+      if (typeof tx.date !== 'string' || !tx.date.startsWith(monthKey)) return
       const amt = Math.abs(tx.amount || 0)
       // Finance transactions store type as 'INCOME'/'EXPENSE' (uppercase) — compare
       // case-insensitively or these tokens are permanently 0.

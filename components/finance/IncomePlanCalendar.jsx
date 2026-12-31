@@ -60,7 +60,7 @@ export default function IncomePlanCalendar({
   const t = useCallback((es, en) => (lang === 'es' ? es : en), [lang])
   const months = lang === 'es' ? MONTHS_ES : MONTHS_EN
   const monthsLong = lang === 'es' ? MONTHS_LONG_ES : MONTHS_LONG_EN
-  const year = today.getUTCFullYear()
+  const year = today.getFullYear()
 
   // Estado local para que arrastrar responda en el frame del dedo: guardar es
   // asíncrono y esperar el round-trip de Firestore para pintar el cuadrito en
