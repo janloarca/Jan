@@ -1,6 +1,8 @@
 /**
  * Cambio de año en la gráfica de AÑO y en el rótulo del reporte.
  * La suite corre en America/Guatemala. 2026-12-31 18:01 GT = 2027-01-01 00:01 UTC.
+ * Medianoche local: el año nuevo empieza a las 00:00 del usuario (06:00 UTC en
+ * Guatemala); entre las 18:00 y las 24:00 del 31 dic la gráfica sigue en 2026.
  */
 import React from 'react'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
@@ -27,7 +29,7 @@ afterEach(() => {
 
 const DEC31 = Date.UTC(2026, 11, 31)
 const INSTANTS = [
-  ['31 dic 18:01 GT', '2027-01-01T00:01:00.000Z'],
+  ['1 ene 00:01 GT', '2027-01-01T06:01:00.000Z'],
   ['1 ene', '2027-01-01T18:00:00.000Z'],
   ['2 ene', '2027-01-02T18:00:00.000Z'],
   ['3 ene', '2027-01-03T18:00:00.000Z'],
@@ -257,10 +259,46 @@ describe('NAV de IBKR sin institution', () => {
   })
 })
 
-describe('rótulo YTD del reporte a las 18:01 del 31 dic en Guatemala', () => {
-  const iso = '2027-01-01T00:01:00.000Z'
+describe.each([
+  ['31 dic 17:59 GT', '2026-12-31T23:59:00.000Z'],
+  ['31 dic 18:01 GT', '2027-01-01T00:01:00.000Z'],
+  ['31 dic 23:59 GT', '2027-01-01T05:59:00.000Z'],
+])('gráfica AÑO %s: el usuario sigue en 2026', (_label, iso) => {
+  beforeEach(() => {
+    jest.useFakeTimers({ advanceTimers: true })
+    jest.setSystemTime(new Date(iso))
+  })
 
-  it('la vista previa dice año 2027 y 1 de enero, no 31 de diciembre de 2026', async () => {
+  it('arranca en el 2 ene 2026 y no se reinicia al 31 dic', async () => {
+    const jan2 = { date: '2026-01-02', totalActivosUSD: 9000, netWorthUSD: 9000, _source: 'daily', _accountsUSD: { banco: 2400, ibkr: 6600 } }
+    mockHistory([
+      { ts: Date.UTC(2026, 0, 2, 15), total: 9000 },
+      { ts: Date.UTC(2026, 6, 1, 15), total: 9500 },
+      { ts: Date.UTC(2026, 11, 31, 15), total: 10000 },
+    ])
+    await renderChart({
+      items: [banco, ibkr],
+      snapshots: [jan2, portfolioSnap, ibkrNavSnap],
+      ytdStartTs: Date.UTC(2026, 0, 2),
+      ytdStartValue: 9000,
+    })
+    const card = document.querySelector('[data-chart-points]')
+    expect(card).toBeTruthy()
+    const firstTs = Number(card.getAttribute('data-chart-first-ts'))
+    expect(new Date(firstTs).getUTCFullYear()).toBe(2026)
+    expect(new Date(firstTs).toISOString().slice(0, 10)).not.toBe('2026-12-31')
+    expect(Number(card.getAttribute('data-chart-first-value'))).toBeCloseTo(9000, 4)
+    expect(Number(card.getAttribute('data-chart-points'))).toBeGreaterThanOrEqual(2)
+    expect(document.body.textContent || '').not.toMatch(/NaN/)
+  })
+})
+
+describe.each([
+  ['31 dic 18:01 GT', '2027-01-01T00:01:00.000Z', /Año 2026 al/, /diciembre/, /2027/],
+  ['31 dic 23:59 GT', '2027-01-01T05:59:00.000Z', /Año 2026 al/, /diciembre/, /2027/],
+  ['1 ene 00:01 GT', '2027-01-01T06:01:00.000Z', /Año 2027 al/, /enero/, /2026/],
+])('rótulo YTD del reporte %s', (_label, iso, labelRe, monthRe, notYearRe) => {
+  it('la vista previa usa el año y el día del calendario del usuario', async () => {
     jest.useFakeTimers({ advanceTimers: true })
     jest.setSystemTime(new Date(iso))
     render(
@@ -278,9 +316,8 @@ describe('rótulo YTD del reporte a las 18:01 del 31 dic en Guatemala', () => {
         onClose={() => {}}
       />,
     )
-    const label = await screen.findByText(/Año 2027 al/)
-    expect(label.textContent).toMatch(/enero/)
-    expect(label.textContent).not.toMatch(/diciembre/)
-    expect(label.textContent).not.toMatch(/2026/)
+    const label = await screen.findByText(labelRe)
+    expect(label.textContent).toMatch(monthRe)
+    expect(label.textContent).not.toMatch(notYearRe)
   })
 })

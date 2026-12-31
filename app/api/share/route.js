@@ -357,6 +357,8 @@ export async function GET(request) {
       // corre adentro); `audience: 'share'` aplica la allowlist en el papel.
       const { renderReportPdf } = await import('@/lib/generateReport')
       const { buffer, filename } = await renderReportPdf({
+        // El año del YTD es el del calendario del dueño (medianoche local).
+        timeZone: ctx.timeZone || undefined,
         items: ctx.items,
         snapshots: ctx.augmented,
         transactions: ctx.transactions,
@@ -384,6 +386,7 @@ export async function GET(request) {
     }
 
     const report = buildReportData({
+      timeZone: ctx.timeZone || undefined,
       items: ctx.items,
       transactions: ctx.transactions,
       snapshots: ctx.augmented,

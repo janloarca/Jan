@@ -45,6 +45,7 @@ import { attributeYtd, deriveBrokerStart, pickAnchorBreakdown } from '@/lib/ytdA
 import { snapshotAssetsUSD, assetOnlyFlows, dropManualBrokerFlows, ibkrItemIds } from '@/lib/assetReturns'
 import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedBy, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
 import { currentPeriod, isCurrentYearCalibration, periodFromDayKey, canRecoverStalePeriod } from '@/lib/friendsPeriod'
+import { calendarToday, calendarYear, timeZoneToPersist } from '@/lib/calendarClock'
 import usePeriodClock, { refreshPeriodClock } from '@/hooks/usePeriodClock'
 import { isScopedView, transactionsForItems } from '@/lib/portfolioScope'
 import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow } from '@/lib/ledgerFlows'
@@ -118,6 +119,20 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     saveItemSnapshots, loadItemSnapshots,
   } = firestoreData
 
+  // Medianoche local (31 dic 2026). La pantalla corta el día, el mes y el año
+  // con el reloj del navegador; el SERVIDOR (correos, link compartido, Amigos)
+  // necesita la misma zona, así que se guarda en settings/preferences.timeZone.
+  // UNA escritura cuando la zona cambia (primer uso, un viaje, otro
+  // dispositivo), nunca en cada carga.
+  const timeZoneSavedRef = useRef(null)
+  useEffect(() => {
+    if (dataLoading || !user || !settings || !saveSettings) return
+    const tz = timeZoneToPersist(settings.timeZone)
+    if (!tz || timeZoneSavedRef.current === tz) return
+    timeZoneSavedRef.current = tz
+    Promise.resolve(saveSettings({ timeZone: tz })).catch(() => {})
+  }, [dataLoading, user, settings, saveSettings])
+
   // Per-account calibration anchors (_account) hold ONE account's solved start
   // value, not portfolio NAV: they must never enter the NAV series (chart,
   // dedup, backfill, scoped returns) or they would read as catastrophic drops.
@@ -154,7 +169,13 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   // sync de ese dia lo reescribe con el NAV real (planEquitySnapshotWrites
   // actualiza el doc de ESE broker cuando el valor cambia).
   const snapshotsAll = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10)
+    // "Futuro" es más allá de HOY en el calendario del usuario Y en UTC: el
+    // snapshot diario se fecha con el día local (en Tokio va por delante de
+    // UTC) y el NAV del broker con el día de su mercado. Ninguno de los dos
+    // es futuro.
+    const localToday = calendarToday()
+    const utcToday = new Date().toISOString().slice(0, 10)
+    const today = localToday > utcToday ? localToday : utcToday
     return (rawSnapshots || []).filter((s) => s && !s._account && !(s.date && s.date > today))
   }, [rawSnapshots])
 
@@ -2269,7 +2290,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   const { returnYTD, returnYTDRaw, ytdChange, returnSinceStart, sinceStartDate, ytdCalibrated, ytdStartValue, ytdStartTs, ytdStartSrc, ytdFlowsUsed, ytdStartLate, ytdStartLateByAccount, ytdAnchorDoc, ytdStartMissingLate, ytdLateToPersist } = useMemo(() => {
     const year = currentPeriod().year
     const yearStartTs = Date.UTC(year, 0, 1)
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = calendarToday()
     // Solo las calibraciones YTD del año en curso (o del cierre de diciembre
     // anterior, la misma ventana del ancla). Una del 1 de enero pasado
     // reemplazaba el arranque del año nuevo por el del año anterior.
@@ -2672,7 +2693,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     const portfolioItems = portfolioItemsRef.current
     if (!loadItemSnapshots || dataLoading || !portfolioItems || portfolioItems.length === 0) return
     let cancelled = false
-    const key = `${new Date().getUTCFullYear() - 1}-12`
+    const key = `${calendarYear() - 1}-12`
     ;(async () => {
       try {
         const data = await loadItemSnapshots([key])
@@ -2754,7 +2775,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           // 24 dic 2026. Tramo vivo con las cantidades del último cierre
           // guardado (lib/ledgerTailHoldings.js). Si los lotes no permiten
           // reconstruirlas, o no cambiaron, se queda la forma de siempre.
-          const closeDate = lastStoredClose(ledgerAccountsSetting?.[key]?.nav, new Date().toISOString().slice(0, 10))
+          const closeDate = lastStoredClose(ledgerAccountsSetting?.[key]?.nav, calendarToday())
           const held = closeDate ? holdingsAtClose({ items: portfolioItems, lots, accountKey: key, closeDate, periodEnd: ledgerAccountsSetting?.[key]?.periodEnd || null }) : null
           if (held && held.changed && shape.length > 0) {
             const payload = reconciledShapeItems(buildHistoryItemsPayload({ items: acctItems, transactions: viewTransactions, lots, convert }))
@@ -2808,7 +2829,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       const daily = (ledgerShapeByKey[key] || []).map((p) => ({ d: p.d, v: toBase(p.v) }))
       const rec = reconciledAccountYtd({
         nav, flows, daily,
-        today: new Date().toISOString().slice(0, 10),
+        today: calendarToday(),
         endValue: endValue > 0 ? endValue : null,
         now: Date.now(),
       })
@@ -3222,7 +3243,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     const brokerAnchor = navAtAnchor == null
       ? findYearStartAnchor(
         (snapshots || []).filter((s) => s && BROKER_NAV_SOURCES.includes(s._source)),
-        new Date().getUTCFullYear()
+        calendarYear()
       )
       : null
     const brokerStartUSD = navAtAnchor != null

@@ -10,6 +10,8 @@
 // Las trampas del arnés están en test-utils/hookHarness.js.
 
 const { renderHook, act, pinReact, jsonResponse } = require('../../test-utils/hookHarness')
+// Día calendario LOCAL (YYYY-MM-DD) de un instante.
+const localDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 let useDashboardData
 let fakeFirestore, fakePrices, fakeRates, authFetch
@@ -490,7 +492,8 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
   })
 
   it('ya publicado HOY no vuelve a publicar', async () => {
-    const today = new Date().toISOString().slice(0, 10)
+    // Medianoche local: la marca de publicación es el día LOCAL del usuario.
+    const today = localDay(Date.now())
     const { unmount } = setup({
       ...base,
       firestore: { items: enriched, settings: { _lastFriendsPublish: today, _lastFriendsPublishVersion: 2 } },
@@ -501,7 +504,7 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
   })
 
   it('publicado AYER si vuelve a publicar', async () => {
-    const ayer = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    const ayer = localDay(Date.now() - 86400000)
     const { unmount } = setup({
       ...base,
       firestore: { items: enriched, settings: { _lastFriendsPublish: ayer } },
@@ -517,7 +520,8 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
 
     beforeEach(() => {
       jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] })
-      jest.setSystemTime(new Date('2026-12-31T23:59:59.000Z'))
+      // 31 dic 23:59:59 en Guatemala (la suite corre en esa zona).
+      jest.setSystemTime(new Date('2027-01-01T05:59:59.000Z'))
     })
     afterEach(() => {
       jest.clearAllTimers()
@@ -538,7 +542,7 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
         if (url !== '/api/friends') return jsonResponse({})
         n++
         if (n === 1) {
-          jest.setSystemTime(new Date('2027-01-01T00:00:01.000Z'))
+          jest.setSystemTime(new Date('2027-01-01T06:00:01.000Z'))
           return jsonResponse({ code: 'stale_period' }, { ok: false, status: 409 })
         }
         return jsonResponse({ ok: true })
@@ -556,7 +560,7 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
     it('si el servidor sigue rechazando, no entra en un bucle ni guarda la publicación', async () => {
       const initFetch = async (url) => {
         if (url !== '/api/friends') return jsonResponse({})
-        jest.setSystemTime(new Date('2027-01-01T00:00:01.000Z'))
+        jest.setSystemTime(new Date('2027-01-01T06:00:01.000Z'))
         return jsonResponse({ code: 'stale_period' }, { ok: false, status: 409 })
       }
       const { rerender, unmount } = setup({ ...base, initFetch })
@@ -586,18 +590,50 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
       unmount()
     })
 
+    it('31 dic 18:01 GT (UTC ya es 2027): publica diciembre 2026 con la zona y marca el 31 dic', async () => {
+      jest.setSystemTime(new Date('2027-01-01T00:01:00.000Z'))
+      const { result, unmount } = setup(base)
+      await act(async () => {})
+      await act(async () => {})
+      expect(result.current.periodDayKey).toBe('2026-12-31')
+      expect(bodies()).toHaveLength(1)
+      expect(bodies()[0]).toMatchObject({ periodYear: 2026, periodMonth: 12, timeZone: 'America/Guatemala' })
+      for (const c of stamps()) expect(c[0]._lastFriendsPublish).toBe('2026-12-31')
+      unmount()
+    })
+
+    it('guarda la zona del navegador una sola vez para correos, links y cron', async () => {
+      const tzSaves = () => fakeFirestore.saveSettings.mock.calls.filter((c) => 'timeZone' in (c[0] || {}))
+      const { rerender, unmount } = setup(base)
+      await act(async () => {})
+      rerender()
+      await act(async () => {})
+      expect(tzSaves()).toHaveLength(1)
+      expect(tzSaves()[0][0]).toEqual({ timeZone: 'America/Guatemala' })
+      unmount()
+    })
+
+    it('si la zona guardada ya es la del navegador, no escribe nada', async () => {
+      const tzSaves = () => fakeFirestore.saveSettings.mock.calls.filter((c) => 'timeZone' in (c[0] || {}))
+      const { unmount } = setup({ ...base, firestore: { items: enriched, settings: { timeZone: 'America/Guatemala' } } })
+      await act(async () => {})
+      await act(async () => {})
+      expect(tzSaves()).toHaveLength(0)
+      unmount()
+    })
+
     it('al volver a la pestaña en el mes nuevo publica el período nuevo', async () => {
-      jest.setSystemTime(new Date('2027-01-31T23:59:59.000Z'))
+      jest.setSystemTime(new Date('2027-02-01T05:59:59.000Z'))
       const { unmount } = setup({
         ...base,
         firestore: {
           items: enriched,
-          settings: { _lastFriendsPublish: '2027-01-31', _lastFriendsPublishAt: '2027-01-31T23:00:00.000Z', _lastFriendsPublishVersion: 2 },
+          settings: { _lastFriendsPublish: '2027-01-31', _lastFriendsPublishAt: '2027-02-01T05:00:00.000Z', _lastFriendsPublishVersion: 2 },
         },
       })
       await act(async () => {})
       expect(bodies()).toHaveLength(0)
-      jest.setSystemTime(new Date('2027-02-01T00:00:00.000Z'))
+      jest.setSystemTime(new Date('2027-02-01T06:00:00.000Z'))
       await act(async () => { window.dispatchEvent(new Event('focus')) })
       await act(async () => {})
       expect(bodies()).toHaveLength(1)

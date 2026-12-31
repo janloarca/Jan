@@ -144,6 +144,7 @@ import { computePeriodicReturns } from '@/components/dashboard/analytics'
 import { useInstitutional } from '@/hooks/useInstitutional'
 import { dropLedgerSupersededFlows, ledgerItemIds } from '@/lib/ledgerFlows'
 import { useAdvisorSummaryPublisher } from '@/hooks/useAdvisorSummary'
+import { calendarYearStartTs } from '@/lib/calendarClock'
 
 // Sits in the dashboard's composition grid as Asset Allocation's sibling, so it
 // wears the same card: same shell, same header shape, same segmented control.
@@ -496,7 +497,7 @@ export default function DashboardPage() {
       // Flex period silently truncates equity/deposits/trades, and this toast is
       // the only feedback on the background path.
       const shortHistory = res.equityDays > 1 && res.equityOldest
-        && new Date(res.equityOldest).getTime() > Date.UTC(new Date().getUTCFullYear(), 0, 1) + 45 * 86400000
+        && new Date(res.equityOldest).getTime() > calendarYearStartTs() + 45 * 86400000
       if (res.equityDays <= 1) {
         showToast(lang === 'es'
           ? `IBKR: ${res.count} posiciones, pero SIN historial de valor. Agrega "Equity Summary" a tu Flex Query.`

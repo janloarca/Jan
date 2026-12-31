@@ -6,6 +6,7 @@ import { transactionDocId } from '@/lib/transactionDocId'
 import { roundQty, closesWholeLot, closedLotDocId, openLotDocId, orderLotsForClose } from '@/lib/lotClose'
 import { orphanedAccountSnapshotIds } from '@/lib/accountCleanup'
 import { SNAPSHOT_VERSION } from '@/lib/snapshotVersion'
+import { laterUtcMonthKey } from '@/lib/calendarClock'
 import { planPortfolioDelete } from '@/lib/portfolioDelete'
 import { sanitizeObservations } from '@/lib/sheetObservations'
 import { withFirestoreRetry } from '@/lib/firestoreErrors'
@@ -1320,12 +1321,24 @@ export function useFirestoreItems() {
   // computa solo los meses faltantes y por lo tanto NO conoce el mes completo,
   // conserva el merge de siempre: reemplazar desde ahí borraría lo que no
   // recomputó.
-  const saveItemSnapshots = useCallback(async (monthKey, itemsData, currency, { replace = false, sig = null } = {}) => {
+  const saveItemSnapshots = useCallback(async (monthKey, itemsData, currency, { replace = false, sig = null, live = false } = {}) => {
     if (!uid || !monthKey || !itemsData) return
     // Same demo-mode veto as saveSnapshot: no persistent history from sample data.
     if (items.some((i) => i._source === 'demo')) return
     const { db, fs } = await getFirebase()
     const ref = fs.doc(db, `users/${uid}/itemSnapshots`, monthKey)
+    // Medianoche local (31 dic 2026). El valor de HOY del mes en curso (`live`)
+    // no se escribe en un mes que ya quedó cerrado: si el mes UTC va por
+    // delante y su doc ya existe, alguien ya abrió el mes siguiente (la versión
+    // anterior cortaba en UTC, a las 18:00 GT) y el cierre guardado de este mes
+    // se conserva tal cual. Solo cuesta una lectura en esa ventana de horas.
+    if (live && !replace) {
+      const laterKey = laterUtcMonthKey(monthKey)
+      if (laterKey) {
+        const later = await fs.getDoc(fs.doc(db, `users/${uid}/itemSnapshots`, laterKey))
+        if (later.exists()) return
+      }
+    }
     const existing = await fs.getDoc(ref)
     // FASE FT: un doc de versión vieja es INVÁLIDO (loadItemSnapshots ya se
     // niega a leerlo); fusionar datos nuevos sobre él lo resucita, con la

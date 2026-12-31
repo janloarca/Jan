@@ -7,6 +7,7 @@ import { qtyAtTs, staticItemValueAtTs, isTradeLedgerComplete, lotsReconcile, ded
 import { CRYPTO_MAP } from '@/lib/cryptoMap'
 import { saveLastGood, getLastGood } from '@/lib/priceCache'
 import { kvBackend } from '@/lib/kvClient'
+import { calendarYearStartTs } from '@/lib/calendarClock'
 
 export const dynamic = 'force-dynamic'
 // FASE HJ. Sin esto, el default de Vercel (10s en Hobby) mataba la petición
@@ -114,12 +115,14 @@ function validAcqTs(raw) {
 // "todo", que es lo máximo disponible sin key: un dato real y acotado, no una
 // línea plana que afirma que no pasó nada.
 const CRYPTO_MAX_DAYS = 364
-function getCryptoDays(period) {
+function getCryptoDays(period, timeZone = undefined) {
   const map = { DAY: 1, '1W': 7, '1M': 30, '3M': 90, '6M': 180, '1Y': 365, ALL: CRYPTO_MAX_DAYS }
   if (period === 'YTD') {
     const now = new Date()
-    const jan1 = new Date(Date.UTC(now.getUTCFullYear(), 0, 1))
-    return Math.min(CRYPTO_MAX_DAYS, Math.ceil((now - jan1) / 86400000))
+    // El 1 de enero del calendario del USUARIO (medianoche local): el 31 dic
+    // en la noche, al oeste de UTC, su año todavía no cambió.
+    const jan1 = calendarYearStartTs(now, timeZone)
+    return Math.min(CRYPTO_MAX_DAYS, Math.max(1, Math.ceil((now.getTime() - jan1) / 86400000)))
   }
   return Math.min(CRYPTO_MAX_DAYS, map[period] || 365)
 }
@@ -196,7 +199,7 @@ export async function POST(request) {
   // pasada.
   let purpose = 'anchor'
   try {
-    const { items, lots, period, income, breakdown, _purpose } = await request.json()
+    const { items, lots, period, income, breakdown, _purpose, timeZone } = await request.json()
     if (_purpose === 'backfill') purpose = 'backfill'
     if (!items || !Array.isArray(items) || items.length > 100) {
       return NextResponse.json({ error: `Invalid request: items (${Array.isArray(items) ? items.length : typeof items}, max 100)`, errorCode: 'BAD_REQUEST' }, { status: 400 })
@@ -311,7 +314,7 @@ export async function POST(request) {
       const sym = it.symbol.toUpperCase()
       const id = CRYPTO_MAP[sym]
       if (!id) return
-      const days = getCryptoDays(per)
+      const days = getCryptoDays(per, timeZone)
       const history = await fetchCryptoHistory(id, days)
       if (history.length > 0 && !allTimeSeries[sym]) allTimeSeries[sym] = { history }
     }))
@@ -424,7 +427,7 @@ export async function POST(request) {
       const acqs = staticItems.map((it) => validAcqTs(it.acquisitionDate)).filter((t) => t != null)
       const SPAN = { DAY: 1, '1W': 7, '1M': 30, '3M': 90, '6M': 180, '1Y': 365 }
       let start
-      if (per === 'YTD') start = Date.UTC(new Date().getUTCFullYear(), 0, 1)
+      if (per === 'YTD') start = calendarYearStartTs(new Date(), timeZone)
       else if (per === 'ALL') start = acqs.length > 0 ? Math.min(...acqs) : now - 365 * 86400000
       else start = now - (SPAN[per] || 365) * 86400000
       // Only ALL cares about the true earliest acquisition. A BOUNDED window

@@ -615,7 +615,7 @@ export default function AddAccountModal({ onClose, onAdd, onAddTransaction, onAd
     const effectiveAcqDate = useTimeline ? tlRows[0].date : form.acquisitionDate
     // La fecha de ESTA compra: la del lote y del DEPOSIT. En un merge el ítem
     // conserva la suya (la más vieja), así que las dos ya no son la misma cosa.
-    const purchaseDate = effectiveAcqDate || new Date().toISOString().split('T')[0]
+    const purchaseDate = effectiveAcqDate || todayLocalISO()
 
     setSaving(true)
     try {
