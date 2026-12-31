@@ -1335,6 +1335,14 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       pts.sort((a, b) => a.ts - b.ts)
     } else if (apiPts.length >= 2) {
       pts = apiPts
+    } else if (period === 'YTD') {
+      // El recorte de AÑO tira lo anterior al 1 de enero. Con 0 o 1 punto
+      // de historia, salir aquí impedía volver a poner el cierre del 31 dic
+      // y la tarjeta decía "Agrega activos" el 1 y el 2 de enero.
+      const oneApi = dataPoints.length === 1
+        ? [{ ts: dataPoints[0].ts, date: new Date(dataPoints[0].ts), value: dataPoints[0].total }]
+        : []
+      pts = snapSource.length ? [...snapSource] : oneApi
     } else if (period === 'DAY' && reconstructionIsExact && currentTotal > 0) {
       // FASE HT. Un scope 100% ESTÁTICO (bonos, saldos bancarios, alternativos)
       // no tiene precio intradía por definición: no es que "el mercado esté
@@ -1480,20 +1488,65 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     // encabezado puede ser el cierre del 31 de diciembre (todavía no hay un
     // 2 de enero). Sin volver a poner ese ancla, la serie queda con un solo
     // punto vivo y la tarjeta dice "Agrega activos".
-    if (!ledgerMode && period === 'YTD' && ytdStartTs != null && Number(ytdStartValue) > 0
-      && ytdStartTs < Date.now()
-      && (pts.length === 0 || pts[0].ts > ytdStartTs + 3600000)) {
-      pts.unshift({ ts: ytdStartTs, date: new Date(ytdStartTs), value: ytdStartValue })
-    } else if (!ledgerMode && period === 'YTD' && shownInst !== 'ALL') {
-      const year = new Date().getUTCFullYear()
-      const anchorSnap = findYearStartAnchor(
-        (snapshots || []).filter((s) => BROKER_NAV_SOURCES.includes(s._source)),
-        year,
-      )
-      const anchorTs = anchorSnap?.date ? new Date(anchorSnap.date).getTime() : null
-      const anchorVal = anchorSnap
-        ? (convert ? convert(snapshotAssetsUSD(anchorSnap), 'USD', baseCurrency || 'USD') : snapshotAssetsUSD(anchorSnap))
-        : null
+    // El ancla del portafolio entero solo vale en "Todas". Una institución
+    // usa SU cierre del 31 dic (NAV del broker o su parte en _accountsUSD),
+    // nunca el total de todas las cuentas.
+    if (period === 'YTD') {
+      let anchorTs = null
+      let anchorVal = null
+      if (ledgerMode) {
+        const yearStartDay = `${new Date().getUTCFullYear()}-01-01`
+        const nav = ledgerAccount?.nav || []
+        let prev = null
+        for (const p of nav) {
+          if (p && p.d && p.d < yearStartDay && Number(p.v) > 0) prev = p
+        }
+        if (prev) {
+          anchorTs = Date.parse(`${prev.d}T12:00:00Z`)
+          const bc = baseCurrency || 'USD'
+          anchorVal = convert ? convert(Number(prev.v), 'USD', bc) : Number(prev.v)
+        }
+      } else if (shownInst === 'ALL' && ytdStartTs != null && Number(ytdStartValue) > 0) {
+        anchorTs = ytdStartTs
+        anchorVal = Number(ytdStartValue)
+      } else if (shownInst !== 'ALL') {
+        const year = new Date().getUTCFullYear()
+        const bc = baseCurrency || 'USD'
+        const toBase = (usd) => (convert ? convert(usd, 'USD', bc) : usd)
+        const keys = new Set((scopedItems || []).map((it) => accountKeyOfItem(it)).filter(Boolean))
+        const navs = (snapshots || []).filter((s) => {
+          if (!BROKER_NAV_SOURCES.includes(s._source)) return false
+          if (!s.institution) return keys.has('ibkr') || keys.has(shownInst)
+          const key = accountKeyOfItem(s)
+          return key === shownInst || keys.has(key) || normInst(s.institution) === shownInst
+        })
+        const anchorSnap = findYearStartAnchor(navs, year)
+        if (anchorSnap?.date) {
+          anchorTs = new Date(anchorSnap.date).getTime()
+          anchorVal = toBase(snapshotAssetsUSD(anchorSnap))
+        } else {
+          const full = findYearStartAnchor(preferFullPortfolioPerDay(snapshots), year)
+          const accounts = full && full._accountsUSD
+          if (full?.date && accounts && typeof accounts === 'object') {
+            let sum = 0
+            let hit = false
+            for (const k of keys) {
+              if (accounts[k] != null && Number(accounts[k]) > 0) {
+                sum += Number(accounts[k])
+                hit = true
+              }
+            }
+            if (!hit && accounts[shownInst] != null && Number(accounts[shownInst]) > 0) {
+              sum = Number(accounts[shownInst])
+              hit = true
+            }
+            if (hit) {
+              anchorTs = new Date(full.date).getTime()
+              anchorVal = toBase(sum)
+            }
+          }
+        }
+      }
       if (anchorTs != null && anchorVal > 0 && anchorTs < Date.now()
         && (pts.length === 0 || pts[0].ts > anchorTs + 3600000)) {
         pts.unshift({ ts: anchorTs, date: new Date(anchorTs), value: anchorVal })
@@ -1535,7 +1588,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       if (real.length >= 2) return real
     }
     return pts
-  }, [dataPoints, snapshotData, currentTotal, period, staticPoints, earliestStaticAcqTs, shownInst, manualAddedTs, snapshots, items, convert, baseCurrency, shownMode, isPerf, firstRealTs, apiTransactional, reconstructionIsExact, ytdStartTs, ytdStartValue, ledgerMode])
+  }, [dataPoints, snapshotData, currentTotal, period, staticPoints, earliestStaticAcqTs, shownInst, manualAddedTs, snapshots, items, scopedItems, convert, baseCurrency, shownMode, isPerf, firstRealTs, apiTransactional, reconstructionIsExact, ytdStartTs, ytdStartValue, ledgerMode, ledgerAccount])
 
   // FASE RY. En la vista Valor la ventana MEDIDA arranca en el primer dato
   // real (valueRebasedFrom, abajo), pero la gráfica dibujaba también el tramo
@@ -2382,7 +2435,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   }
 
   return (
-    <div ref={containerRef} className="card p-4 sm:p-5">
+    <div ref={containerRef} className="card p-4 sm:p-5" data-chart-first-ts={chartData[0]?.ts ?? ''} data-chart-first-value={chartData[0]?.value ?? ''} data-chart-points={chartData.length}>
       {/* Tab bar: Value | Performance TWR | Performance MWR (FASE FP).
           Value is untouched. TWR is the frozen anchored series and the
           default return view (the strategy's return, IBKR's headline
