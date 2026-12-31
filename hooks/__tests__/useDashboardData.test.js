@@ -83,6 +83,7 @@ function setup(over = {}) {
     safeJson: jest.fn(async (res) => (over.fetch && res && typeof res.json === 'function' ? res.json() : {})),
   }))
   ;({ authFetch } = require('../../lib/authFetch'))
+  if (over.initFetch) authFetch.mockImplementation(over.initFetch)
   ;({ useDashboardData } = require('../useDashboardData'))
   // El hook recibe la sesion por parametro, y `user` gatea TODOS los efectos
   // que escriben: sin sesion no se archiva nada (hay un test que lo fija).
@@ -508,6 +509,101 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
     await act(async () => {})
     expect(friendsCalls()).toHaveLength(1)
     unmount()
+  })
+
+  describe('período de la publicación', () => {
+    const bodies = () => friendsCalls().map((c) => JSON.parse(c[1].body))
+    const stamps = () => fakeFirestore.saveSettings.mock.calls.filter((c) => c[0]?._lastFriendsPublish)
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] })
+      jest.setSystemTime(new Date('2026-12-31T23:59:59.000Z'))
+    })
+    afterEach(() => {
+      jest.clearAllTimers()
+      jest.useRealTimers()
+    })
+
+    it('manda año y mes del período calculado', async () => {
+      const { unmount } = setup(base)
+      await act(async () => {})
+      expect(bodies()).toHaveLength(1)
+      expect(bodies()[0]).toMatchObject({ action: 'sync', periodYear: 2026, periodMonth: 12 })
+      unmount()
+    })
+
+    it('tras un 409 por cambio de año recalcula y publica una sola vez en 2027', async () => {
+      let n = 0
+      const initFetch = async (url) => {
+        if (url !== '/api/friends') return jsonResponse({})
+        n++
+        if (n === 1) {
+          jest.setSystemTime(new Date('2027-01-01T00:00:01.000Z'))
+          return jsonResponse({ code: 'stale_period' }, { ok: false, status: 409 })
+        }
+        return jsonResponse({ ok: true })
+      }
+      const { result, unmount } = setup({ ...base, initFetch })
+      await act(async () => {})
+      await act(async () => {})
+      expect(result.current.periodDayKey).toBe('2027-01-01')
+      expect(bodies().map((b) => [b.periodYear, b.periodMonth])).toEqual([[2026, 12], [2027, 1]])
+      expect(stamps().length).toBeGreaterThan(0)
+      for (const c of stamps()) expect(c[0]._lastFriendsPublish).toBe('2027-01-01')
+      unmount()
+    })
+
+    it('si el servidor sigue rechazando, no entra en un bucle ni guarda la publicación', async () => {
+      const initFetch = async (url) => {
+        if (url !== '/api/friends') return jsonResponse({})
+        jest.setSystemTime(new Date('2027-01-01T00:00:01.000Z'))
+        return jsonResponse({ code: 'stale_period' }, { ok: false, status: 409 })
+      }
+      const { rerender, unmount } = setup({ ...base, initFetch })
+      await act(async () => {})
+      await act(async () => {})
+      rerender()
+      await act(async () => {
+        jest.advanceTimersByTime(90000)
+        window.dispatchEvent(new Event('focus'))
+      })
+      expect(bodies()).toHaveLength(2)
+      expect(stamps()).toHaveLength(0)
+      unmount()
+    })
+
+    it('un 409 del mismo período local no se reintenta de inmediato', async () => {
+      const initFetch = async (url) => (
+        url === '/api/friends'
+          ? jsonResponse({ code: 'stale_period' }, { ok: false, status: 409 })
+          : jsonResponse({})
+      )
+      const { unmount } = setup({ ...base, initFetch })
+      await act(async () => {})
+      await act(async () => {})
+      expect(bodies()).toHaveLength(1)
+      expect(stamps()).toHaveLength(0)
+      unmount()
+    })
+
+    it('al volver a la pestaña en el mes nuevo publica el período nuevo', async () => {
+      jest.setSystemTime(new Date('2027-01-31T23:59:59.000Z'))
+      const { unmount } = setup({
+        ...base,
+        firestore: {
+          items: enriched,
+          settings: { _lastFriendsPublish: '2027-01-31', _lastFriendsPublishAt: '2027-01-31T23:00:00.000Z', _lastFriendsPublishVersion: 2 },
+        },
+      })
+      await act(async () => {})
+      expect(bodies()).toHaveLength(0)
+      jest.setSystemTime(new Date('2027-02-01T00:00:00.000Z'))
+      await act(async () => { window.dispatchEvent(new Event('focus')) })
+      await act(async () => {})
+      expect(bodies()).toHaveLength(1)
+      expect(bodies()[0]).toMatchObject({ periodYear: 2027, periodMonth: 2 })
+      unmount()
+    })
   })
 
   it('con Amigos apagado NO publica nada', async () => {

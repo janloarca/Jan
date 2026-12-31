@@ -44,8 +44,8 @@ import { isDailyAccrual } from '@/lib/dailyAccrual'
 import { attributeYtd, deriveBrokerStart, pickAnchorBreakdown } from '@/lib/ytdAttribution'
 import { snapshotAssetsUSD, assetOnlyFlows, dropManualBrokerFlows, ibkrItemIds } from '@/lib/assetReturns'
 import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedBy, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
-import { currentPeriod, isCurrentYearCalibration, periodFromDayKey } from '@/lib/friendsPeriod'
-import usePeriodClock from '@/hooks/usePeriodClock'
+import { currentPeriod, isCurrentYearCalibration, periodFromDayKey, canRecoverStalePeriod } from '@/lib/friendsPeriod'
+import usePeriodClock, { refreshPeriodClock } from '@/hooks/usePeriodClock'
 import { isScopedView, transactionsForItems } from '@/lib/portfolioScope'
 import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow } from '@/lib/ledgerFlows'
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
@@ -3553,6 +3553,8 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   // aviso acá sería ruido sobre una pantalla que está haciendo otra cosa.
   const friendsPublishRunningRef = useRef(false)
   const friendsPublishAttemptRef = useRef({ dayKey: null, tries: 0 })
+  const friendsRecoveredPeriodsRef = useRef(new Set())
+  const [friendsPublishRecovery, setFriendsPublishRecovery] = useState(0)
   useEffect(() => {
     if (!publishFriends) return
     if (!user || settings?.friendsEnabled === false) return
@@ -3586,6 +3588,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     friendsPublishRunningRef.current = true
     friendsPublishAttemptRef.current = { dayKey, tries: (att.dayKey === dayKey ? att.tries : 0) + 1 }
     ;(async () => {
+      let recover = false
       try {
         const res = await authFetch('/api/friends', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3594,12 +3597,28 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         // authFetch NO lanza ante un 4xx/5xx (la lección de lib/ibkrVault.js):
         // sin leer el status, un fallo del servidor estampaba el día y la fila
         // quedaba sin publicar hasta mañana.
-        if (!res.ok) return
+        if (!res.ok) {
+          if (res.status === 409) {
+            const data = await res.json().catch(() => null)
+            if (data?.code === 'stale_period') {
+              refreshPeriodClock()
+              const now = currentPeriod()
+              if (canRecoverStalePeriod(payload) && !friendsRecoveredPeriodsRef.current.has(now.monthKey)) {
+                friendsRecoveredPeriodsRef.current.add(now.monthKey)
+                recover = true
+              }
+            }
+          }
+          return
+        }
         await saveSettings({ _lastFriendsPublish: dayKey, _lastFriendsPublishAt: new Date().toISOString(), _lastFriendsPublishVersion: PUBLISH_SCHEMA_VERSION })
       } catch {
         // Silencio a propósito: ver arriba.
       } finally {
         friendsPublishRunningRef.current = false
+        // Una sola recuperación por período. El efecto publica las cifras
+        // recalculadas, con sus compuertas de siempre.
+        if (recover) setFriendsPublishRecovery((n) => n + 1)
       }
     })()
   }, [
@@ -3609,7 +3628,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // Los CRUDOS, que son los que el cuerpo lee. Con los saturados, un retorno
     // que se mueve DENTRO de la zona de clamp no re-dispara el efecto.
     enrichedItems, returnYTDRaw, returnMTDRaw, dailyChange, totalAssets, ibkrReturns, profile, saveSettings,
-    periodDayKey,
+    periodDayKey, friendsPublishRecovery,
   ])
 
   const annualDividends = useMemo(() => {

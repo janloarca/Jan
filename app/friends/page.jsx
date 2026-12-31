@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useDashboardData } from '@/hooks/useDashboardData'
 import { authFetch, safeJson } from '@/lib/authFetch'
 import { buildPublishStats, publishIdentity, publishDayKey, hasSomethingToPublish, publishBlockedBy, shouldPublishToday, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
-import { periodFromDayKey, currentPeriod, sameYear, sameMonth } from '@/lib/friendsPeriod'
+import { periodFromDayKey, currentPeriod, sameYear, sameMonth, canRecoverStalePeriod } from '@/lib/friendsPeriod'
+import { refreshPeriodClock } from '@/hooks/usePeriodClock'
 import { hasDemoData } from '@/lib/demoData'
 import { toastStyleFor, toastIconFor } from '@/lib/toastStyle'
 import PageShell, { PageTitle } from '@/components/PageShell'
@@ -175,6 +176,9 @@ function FriendsPageInner() {
   const [joinCode, setJoinCode] = useState('')
   const [metric, setMetric] = useState('ytd') // 'ytd' | 'mtd' (Este mes)
   const syncedRef = useRef(false)
+  const recoverAfterSyncRef = useRef(false)
+  const recoveredPeriodsRef = useRef(new Set())
+  const [staleRecovery, setStaleRecovery] = useState(0)
   const toastTimer = useRef(null)
   const codeSeededRef = useRef(false)
 
@@ -370,6 +374,16 @@ function FriendsPageInner() {
       reloadGlobal()
       return true
     } catch (e) {
+      if (e.code === 'stale_period') {
+        refreshPeriodClock()
+        const now = currentPeriod()
+        const sent = { periodYear: calcPeriod.year, periodMonth: calcPeriod.month }
+        if (canRecoverStalePeriod(sent) && !recoveredPeriodsRef.current.has(now.monthKey)) {
+          recoveredPeriodsRef.current.add(now.monthKey)
+          recoverAfterSyncRef.current = true
+          if (silent) return false
+        }
+      }
       flash(e.message, 'warn')
       return false
     }
@@ -377,7 +391,17 @@ function FriendsPageInner() {
 
   const doSync = useCallback((opts) => {
     if (syncInflightRef.current) return syncInflightRef.current
-    const p = doSyncRaw(opts).finally(() => { syncInflightRef.current = null })
+    const p = doSyncRaw(opts).finally(() => {
+      syncInflightRef.current = null
+      // Se rearma el efecto automático solo después de liberar la publicación
+      // en curso. Una sola vez por período; no se reenvían las cifras viejas.
+      if (recoverAfterSyncRef.current) {
+        recoverAfterSyncRef.current = false
+        syncedRef.current = false
+        lastSyncTryRef.current = 0
+        setStaleRecovery((n) => n + 1)
+      }
+    })
     syncInflightRef.current = p
     return p
   }, [doSyncRaw])
@@ -440,7 +464,7 @@ function FriendsPageInner() {
     if (Date.now() - lastSyncTryRef.current < 60000) return
     lastSyncTryRef.current = Date.now()
     doSync({ silent: true }).then((ok) => { if (ok) syncedRef.current = true })
-  }, [user, dataLoading, publishBlocked, friendsDisabled, settings?._lastFriendsPublish, settings?._lastFriendsPublishAt, settings?._lastFriendsPublishVersion, myStats, enrichedItems, doSync, periodDayKey])
+  }, [user, dataLoading, publishBlocked, friendsDisabled, settings?._lastFriendsPublish, settings?._lastFriendsPublishAt, settings?._lastFriendsPublishVersion, myStats, enrichedItems, doSync, periodDayKey, staleRecovery])
 
   const handleUpdate = useCallback(async () => {
     setBusy(true)

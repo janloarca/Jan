@@ -234,6 +234,10 @@ export async function POST(request) {
         console.error('[api/friends] verification read error:', err.message)
       }
 
+      // La lectura de ajustes pudo cruzar el cambio de período.
+      if (isPreviousPeriodClaim(body)) {
+        return NextResponse.json({ error: 'Stats belong to a previous period', code: 'stale_period' }, { status: 409 })
+      }
       const update = {
         uid,
         displayName: String(body.displayName || '').slice(0, 40) || 'Anónimo',
