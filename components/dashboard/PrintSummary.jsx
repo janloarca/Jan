@@ -83,7 +83,7 @@ export default function PrintSummary({
     }
     if (period === 'month') return now.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
     if (period === 'quarter') return `${t('Trimestre', 'Quarter')} ${Math.floor(now.getMonth() / 3) + 1}, ${now.getFullYear()}`
-    if (period === 'ytd') return t(`Año ${now.getFullYear()} al ${dateStr}`, `Year ${now.getFullYear()} through ${dateStr}`)
+    if (period === 'ytd') return t(`Año ${now.getUTCFullYear()} al ${dateStr}`, `Year ${now.getUTCFullYear()} through ${dateStr}`)
     return t('Desde el inicio', 'Since inception')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, lang, data.meta.generatedTs])
@@ -313,7 +313,7 @@ export default function PrintSummary({
                 {data.performance.map((p) => {
                   const labels = {
                     '1m': t('1 mes', '1 month'), '3m': t('3 meses', '3 months'),
-                    ytd: t(`Año ${now.getFullYear()} (YTD)`, `Year ${now.getFullYear()} (YTD)`),
+                    ytd: t(`Año ${now.getUTCFullYear()} (YTD)`, `Year ${now.getUTCFullYear()} (YTD)`),
                     '1y': t('12 meses', '12 months'), all: t('Desde el inicio', 'Since inception'),
                     '3y': t('3 años (anualizado)', '3 years (annualized)'),
                     '5y': t('5 años (anualizado)', '5 years (annualized)'),

@@ -118,7 +118,7 @@ function getCryptoDays(period) {
   const map = { DAY: 1, '1W': 7, '1M': 30, '3M': 90, '6M': 180, '1Y': 365, ALL: CRYPTO_MAX_DAYS }
   if (period === 'YTD') {
     const now = new Date()
-    const jan1 = new Date(now.getFullYear(), 0, 1)
+    const jan1 = new Date(Date.UTC(now.getUTCFullYear(), 0, 1))
     return Math.min(CRYPTO_MAX_DAYS, Math.ceil((now - jan1) / 86400000))
   }
   return Math.min(CRYPTO_MAX_DAYS, map[period] || 365)

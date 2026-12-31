@@ -2666,7 +2666,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     const portfolioItems = portfolioItemsRef.current
     if (!loadItemSnapshots || dataLoading || !portfolioItems || portfolioItems.length === 0) return
     let cancelled = false
-    const key = `${new Date().getFullYear() - 1}-12`
+    const key = `${new Date().getUTCFullYear() - 1}-12`
     ;(async () => {
       try {
         const data = await loadItemSnapshots([key])
@@ -3216,7 +3216,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     const brokerAnchor = navAtAnchor == null
       ? findYearStartAnchor(
         (snapshots || []).filter((s) => s && BROKER_NAV_SOURCES.includes(s._source)),
-        new Date().getFullYear()
+        new Date().getUTCFullYear()
       )
       : null
     const brokerStartUSD = navAtAnchor != null
