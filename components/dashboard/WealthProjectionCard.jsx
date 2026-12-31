@@ -116,7 +116,10 @@ export default function WealthProjectionCard({
 
   const suggestedSavings = useMemo(
     () => suggestSavingsRate(financeTransactions, {
-      year, month: today.getUTCMonth(), minMonths: MIN_MEASURED_MONTHS, convert, to: 'GTQ',
+      // El mes tiene que ser el LOCAL, el mismo calendario que `year`.
+      // `getUTCMonth()` a las 18:30 del 31 en Guatemala ya es el mes siguiente:
+      // el 31 dic quedaba año 2026 con mes enero, y el lookback miraba 2025.
+      year, month: today.getMonth(), minMonths: MIN_MEASURED_MONTHS, convert, to: 'GTQ',
     }),
     [financeTransactions, year, today, convert]
   )

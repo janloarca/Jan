@@ -6,6 +6,7 @@ import AddFinanceTransactionModal from '@/components/finance/AddFinanceTransacti
 import YearInViewCard from '@/components/finance/YearInViewCard'
 import CategoryDonut from '@/components/finance/CategoryDonut'
 import IncomePlanCalendar from '@/components/finance/IncomePlanCalendar'
+import WealthProjectionCard from '@/components/dashboard/WealthProjectionCard'
 import { EXPENSE_GROUPS, OTHER_GROUP } from '@/lib/financeCategories'
 import { yearGroupTotals, computeMonthlyAnalysis } from '@/lib/financeMonth'
 
@@ -101,5 +102,70 @@ describe('UI de Flujo en el cambio de año', () => {
     )
     expect(screen.getByText(/2026/)).toBeTruthy()
     expect(screen.queryByText(/2027/)).toBeNull()
+  })
+})
+
+// suggestSavingsRate mira meses CERRADOS: el mes en curso no entra. El par
+// año/mes tiene que ser el local. A las 18:30 GT del último día, UTC ya es el
+// mes siguiente: año local + mes UTC arma una ventana que no existe.
+const monthTx = (ym, income, expense) => ([
+  { date: `${ym}-05`, type: 'INCOME', amount: income, currency: 'GTQ', category: 'Salario' },
+  { date: `${ym}-10`, type: 'EXPENSE', amount: expense, currency: 'GTQ', category: 'Vivienda' },
+])
+const PLAN = { chips: [{ id: 'a', label: 'Salario', amount: 15000, currency: 'GTQ', repeat: 'monthly', startMonth: 0 }] }
+
+describe('proyección: año local y mes local a las 18:30 del último día', () => {
+  afterEach(() => { cleanup(); jest.useRealTimers() })
+
+  it('el 31 dic 2026 18:30 GT mide jun-nov 2026, no jul-dic 2025', () => {
+    const today = new Date('2026-12-31T18:30:00-06:00')
+    expect(today.getFullYear()).toBe(2026)
+    expect(today.getMonth()).toBe(11)
+    expect(today.getUTCMonth()).toBe(0) // la lectura UTC, la que armaba el par inválido
+    const txs = [
+      ...['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].flatMap((m) => monthTx(m, 10000, 5000)),
+      ...['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12'].flatMap((m) => monthTx(m, 10000, 9000)),
+    ]
+    render(
+      <WealthProjectionCard
+        netWorth={100000}
+        plan={PLAN}
+        financeTransactions={txs}
+        today={today}
+        lang="es"
+        convert={(n) => n}
+        baseCurrency="GTQ"
+      />
+    )
+    expect(screen.getByText(/Proyección a diciembre 2026/)).toBeTruthy()
+    expect(screen.getByLabelText('Porcentaje de ahorro por defecto').value).toBe('50')
+    expect(screen.getByText(/lo que ahorraste en 6 meses/)).toBeTruthy()
+  })
+
+  it('el 31 ene 2027 18:30 GT mide jul-dic 2026 y deja enero 2027 fuera', () => {
+    const today = new Date('2027-01-31T18:30:00-06:00')
+    expect(today.getFullYear()).toBe(2027)
+    expect(today.getMonth()).toBe(0)
+    expect(today.getUTCMonth()).toBe(1)
+    const txs = [
+      ...['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].flatMap((m) => monthTx(m, 10000, 6000)),
+      // Si el mes UTC (febrero) entrara, enero 2027 contaría como cerrado y
+      // el 1% de ese mes bajaría la tasa medida.
+      ...monthTx('2027-01', 10000, 9900),
+    ]
+    render(
+      <WealthProjectionCard
+        netWorth={100000}
+        plan={PLAN}
+        financeTransactions={txs}
+        today={today}
+        lang="es"
+        convert={(n) => n}
+        baseCurrency="GTQ"
+      />
+    )
+    expect(screen.getByText(/Proyección a diciembre 2027/)).toBeTruthy()
+    expect(screen.getByLabelText('Porcentaje de ahorro por defecto').value).toBe('40')
+    expect(screen.getByText(/lo que ahorraste en 6 meses/)).toBeTruthy()
   })
 })
