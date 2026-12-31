@@ -7,9 +7,10 @@ import { rateLimit } from '@/lib/rateLimit'
 import crypto from 'crypto'
 import { firestoreErrorCode, isTransientFirestoreError, isFirestoreQuotaError, withFirestoreTimeout, isQuotaCooldownActive, tripQuotaCooldown } from '@/lib/firestoreErrors'
 import { sanitizeDayAsOf, boundedPct, publicMovers, sanitizeOob } from '@/lib/friendsStats'
-import { statsForScope, groupStandings } from '@/lib/friendsGroups'
+import { statsForScope, groupStandings, assignRanks } from '@/lib/friendsGroups'
 import { purgeUserFromGroupHistory, deleteGroupHistory } from '@/lib/friendsHistoryStore'
 import { brokerVerification } from '@/lib/friendsVerified'
+import { currentPeriod, profilePeriod, sameYear, sameMonth, isPreviousPeriodClaim } from '@/lib/friendsPeriod'
 
 // Social layer: friend groups + a YTD-return leaderboard. Like shareTokens, the
 // data lives in TOP-LEVEL collections that firestore.rules leaves default-deny,
@@ -106,6 +107,36 @@ function sanitizeStatBlock(raw) {
 const FS_TIMEOUT_MS = 8000
 const fsTimed = (promise, op) => withFirestoreTimeout(promise, FS_TIMEOUT_MS, `api/friends:${op}`)
 
+// Las cachés de esta instancia pueden haberse armado en el período anterior
+// (hasta 90 s los grupos, 8 min el global). Al servirlas se vuelven a
+// descartar las filas cuyo período ya pasó, sin lecturas extra: cada fila
+// lleva el período de su publicación.
+function maskGroupsForNow(groups, now = new Date()) {
+  return (groups || []).map((g) => {
+    const rows = (g.rows || []).map((r) => {
+      const period = r.periodYear != null && r.periodMonth != null ? { year: r.periodYear, month: r.periodMonth } : null
+      const dropYtd = !sameYear(period, now)
+      const dropMtd = !sameMonth(period, now)
+      if (!dropYtd && !dropMtd) return r
+      return {
+        ...r,
+        ...(dropYtd ? { ytd: null, ytdOob: null, rank: null } : {}),
+        ...(dropMtd ? { mtd: null, mtdOob: null, rankMtd: null } : {}),
+      }
+    })
+    if (!rows.some((r, i) => r !== g.rows[i])) return g
+    assignRanks(rows, 'ytd', 'rank')
+    assignRanks(rows, 'mtd', 'rankMtd')
+    return { ...g, rows }
+  })
+}
+
+function globalRowsForNow(cached, metric, now = new Date()) {
+  const fresh = metric === 'mtd' ? sameMonth : sameYear
+  const rows = cached.all.filter((r) => fresh(r.periodYear != null && r.periodMonth != null ? { year: r.periodYear, month: r.periodMonth } : null, now))
+  return rows.length === cached.all.length ? cached : { ...cached, all: rows }
+}
+
 function buildGlobalResponse(cached, uid, metric, mineMeta, stale = false) {
   const all = cached.all
   const yourRank = all.findIndex((r) => r.uid === uid)
@@ -146,13 +177,13 @@ export async function POST(request) {
   if (isQuotaCooldownActive()) {
     if (action === 'list') {
       const staleGroups = groupsCache.get(uid)
-      if (staleGroups) return NextResponse.json({ groups: staleGroups.groups, stale: true })
+      if (staleGroups) return NextResponse.json({ groups: maskGroupsForNow(staleGroups.groups), stale: true })
     }
     if (action === 'global') {
       const staleGlobal = globalCache.get(reqMetric)
       const mineMeta = staleGlobal?.byUid?.get(uid)
       if (staleGlobal && mineMeta) {
-        return NextResponse.json(buildGlobalResponse(staleGlobal, uid, reqMetric, mineMeta, true))
+        return NextResponse.json(buildGlobalResponse(globalRowsForNow(staleGlobal, reqMetric), uid, reqMetric, mineMeta, true))
       }
     }
     return NextResponse.json({ error: 'Firestore quota exceeded', code: 8, retryable: true, quotaExceeded: true }, { status: 503 })
@@ -165,6 +196,13 @@ export async function POST(request) {
     if (action === 'sync') {
       const all = sanitizeStatBlock(body.stats?.all)
       if (!all) return NextResponse.json({ error: 'Missing stats', code: 'missing_stats' }, { status: 400 })
+      // Una pestaña abierta desde el período anterior puede mandar cifras
+      // calculadas para ese período. Guardarlas ahora las fecharía como del
+      // período nuevo, así que se rechazan y el cliente recalcula.
+      if (isPreviousPeriodClaim(body)) {
+        return NextResponse.json({ error: 'Stats belong to a previous period', code: 'stale_period' }, { status: 409 })
+      }
+      const syncPeriod = currentPeriod()
       const ibkr = sanitizeStatBlock(body.stats?.ibkr)
 
       // La insignia se decide acá, con lo que el servidor SÍ es dueño de saber.
@@ -196,6 +234,10 @@ export async function POST(request) {
         console.error('[api/friends] verification read error:', err.message)
       }
 
+      // La lectura de ajustes pudo cruzar el cambio de período.
+      if (isPreviousPeriodClaim(body)) {
+        return NextResponse.json({ error: 'Stats belong to a previous period', code: 'stale_period' }, { status: 409 })
+      }
       const update = {
         uid,
         displayName: String(body.displayName || '').slice(0, 40) || 'Anónimo',
@@ -217,6 +259,8 @@ export async function POST(request) {
         // esa persona; no sale a ningún lado.
         verified: verification.verified,
         updatedAt: new Date().toISOString(),
+        periodYear: syncPeriod.year,
+        periodMonth: syncPeriod.month,
       }
       await fsTimed(profileRef.set(update, { merge: true }), 'sync:write')
       groupsCache.delete(uid)
@@ -229,7 +273,7 @@ export async function POST(request) {
     // ---- list: my groups + each group's leaderboard --------------------------
     if (action === 'list') {
       const cachedGroups = groupsCache.get(uid)
-      if (cachedGroups && Date.now() - cachedGroups.at < GROUPS_TTL_MS) return NextResponse.json({ groups: cachedGroups.groups })
+      if (cachedGroups && Date.now() - cachedGroups.at < GROUPS_TTL_MS) return NextResponse.json({ groups: maskGroupsForNow(cachedGroups.groups) })
       const snap = await fsTimed(db.collection('friendGroups').where('memberUids', 'array-contains', uid).get(), 'list:groups')
       const groups = []
       for (const gd of snap.docs) {
@@ -383,9 +427,11 @@ export async function POST(request) {
             updatedAt: p.updatedAt || null,
             verified: !!p.verified,
           })
-          const value = statsForScope(p, 'all')?.[metric] ?? null
+          const period = profilePeriod(p)
+          const current = metric === 'mtd' ? sameMonth(period) : sameYear(period)
+          const value = current ? (statsForScope(p, 'all')?.[metric] ?? null) : null
           if (value != null) {
-            rows.push({ uid: d.id, pseudonym: p.pseudonym || 'Anónimo', verified: !!p.verified, value })
+            rows.push({ uid: d.id, pseudonym: p.pseudonym || 'Anónimo', verified: !!p.verified, value, periodYear: period.year, periodMonth: period.month })
           }
         }
         rows.sort((a, b) => b.value - a.value)
@@ -404,7 +450,7 @@ export async function POST(request) {
           verified: mine.exists ? !!mine.data().verified : false,
         }
       }
-      return NextResponse.json(buildGlobalResponse(cached, uid, metric, mineMeta, false))
+      return NextResponse.json(buildGlobalResponse(globalRowsForNow(cached, metric), uid, metric, mineMeta, false))
     }
 
     // ---- disable: purge my public presence -----------------------------------
@@ -455,13 +501,13 @@ export async function POST(request) {
     if (retryable) {
       if (action === 'list') {
         const staleGroups = groupsCache.get(uid)
-        if (staleGroups) return NextResponse.json({ groups: staleGroups.groups, stale: true })
+        if (staleGroups) return NextResponse.json({ groups: maskGroupsForNow(staleGroups.groups), stale: true })
       }
       if (action === 'global') {
         const staleGlobal = globalCache.get(reqMetric)
         const mineMeta = staleGlobal?.byUid?.get(uid)
         if (staleGlobal && mineMeta) {
-          return NextResponse.json(buildGlobalResponse(staleGlobal, uid, reqMetric, mineMeta, true))
+          return NextResponse.json(buildGlobalResponse(globalRowsForNow(staleGlobal, reqMetric), uid, reqMetric, mineMeta, true))
         }
       }
     }

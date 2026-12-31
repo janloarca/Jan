@@ -1,3 +1,4 @@
+import { currentPeriod } from '@/lib/friendsPeriod'
 const CURRENCY_SYMBOLS = {
   USD: '$', EUR: '€', GBP: '£', MXN: '$', GTQ: 'Q', COP: '$',
   CLP: '$', ARS: '$', BRL: 'R$', PEN: 'S/', CAD: '$', CHF: 'CHF',
@@ -746,8 +747,9 @@ export function findMonthStartAnchor(snapshots, year, month) {
 export function computeScopedReturns({ snapshots, items, transactions, source, convert, baseCurrency, nowTs }) {
   const now = nowTs ? new Date(nowTs) : new Date()
   const endTs = now.getTime()
-  const year = now.getUTCFullYear()
-  const month = now.getUTCMonth()
+  const period = currentPeriod(now)
+  const year = period.year
+  const month = period.month - 1
   const cv = (usd) => (convert ? convert(usd, 'USD', baseCurrency || 'USD') : usd)
 
   const snaps = (snapshots || []).filter((s) => s && s._source === source && s.date)

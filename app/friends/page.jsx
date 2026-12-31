@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useDashboardData } from '@/hooks/useDashboardData'
 import { authFetch, safeJson } from '@/lib/authFetch'
 import { buildPublishStats, publishIdentity, publishDayKey, hasSomethingToPublish, publishBlockedBy, shouldPublishToday, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
+import { periodFromDayKey, currentPeriod, sameYear, sameMonth, canRecoverStalePeriod } from '@/lib/friendsPeriod'
+import { refreshPeriodClock } from '@/hooks/usePeriodClock'
 import { hasDemoData } from '@/lib/demoData'
 import { toastStyleFor, toastIconFor } from '@/lib/toastStyle'
 import PageShell, { PageTitle } from '@/components/PageShell'
@@ -67,7 +69,9 @@ function FriendsPageInner() {
     enrichedItems, returnYTDRaw, returnMTDRaw, ibkrReturnYTD, ibkrReturnMTD, ibkrDayChange,
     dailyChange, totalAssets, profile, settings, dataLoading, saveProfile, saveSettings,
     ytdResolved, pricesLoading, pricesFetching, ratesLoading, bulkWriting, ibkrAutoSyncing, scopedView,
+    periodDayKey,
   } = useDashboardData({ user, lang, activePortfolio: '__all__' })
+  const calcPeriod = periodFromDayKey(periodDayKey) || currentPeriod()
 
   // ⛔ Las MISMAS compuertas que el tablero, y no una lista propia: esta
   // pantalla publicaba con `!dataLoading` a secas, o sea sin esperar a que
@@ -172,6 +176,9 @@ function FriendsPageInner() {
   const [joinCode, setJoinCode] = useState('')
   const [metric, setMetric] = useState('ytd') // 'ytd' | 'mtd' (Este mes)
   const syncedRef = useRef(false)
+  const recoverAfterSyncRef = useRef(false)
+  const recoveredPeriodsRef = useRef(new Set())
+  const [staleRecovery, setStaleRecovery] = useState(0)
   const toastTimer = useRef(null)
   const codeSeededRef = useRef(false)
 
@@ -218,6 +225,7 @@ function FriendsPageInner() {
       case 'max_groups': return t('Llegaste al máximo de grupos que puedes crear.', 'You reached the maximum number of groups you can create.')
       case 'missing_stats': return t('Todavía no hay números que publicar.', 'There are no numbers to publish yet.')
       case 'rate_limited': return t('Demasiados intentos seguidos. Esperá un momento.', 'Too many attempts in a row. Wait a moment.')
+      case 'stale_period': return t('Tus números eran del período anterior. Se recalculan y se publican de nuevo.', 'Your numbers were from the previous period. They are recalculated and published again.')
       default: return fallback || t('Algo salió mal. Intentá de nuevo.', 'Something went wrong. Try again.')
     }
   }, [t])
@@ -267,17 +275,36 @@ function FriendsPageInner() {
     return p
   }, [apiRaw])
 
+  // También en el cliente: una respuesta armada antes del cambio de período
+  // (o guardada en esta pantalla) no puede mostrar cifras de otro período.
+  const maskGroups = useCallback((groups) => (groups || []).map((g) => {
+    const rows = (g.rows || []).map((r) => {
+      if (r.periodYear == null || r.periodMonth == null) return r
+      const period = { year: r.periodYear, month: r.periodMonth }
+      const now = new Date()
+      const dropYtd = !sameYear(period, now)
+      const dropMtd = !sameMonth(period, now)
+      if (!dropYtd && !dropMtd) return r
+      return {
+        ...r,
+        ...(dropYtd ? { ytd: null, ytdOob: null, rank: null } : {}),
+        ...(dropMtd ? { mtd: null, mtdOob: null, rankMtd: null } : {}),
+      }
+    })
+    return { ...g, rows }
+  }), [])
+
   const refresh = useCallback(async () => {
     try {
       const g = await api({ action: 'list' })
-      setGroups(g.groups || [])
+      setGroups(maskGroups(g.groups))
       setLoadError(null)
     } catch (e) {
       // Se conserva lo que ya estaba en pantalla (un dato viejo vale más que una
       // pantalla vacía), pero el fallo SE DICE y se puede reintentar.
       setLoadError(e.message || 'Error')
     }
-  }, [api])
+  }, [api, maskGroups])
 
   // El ranking global vive en su propio efecto, keyeado por la MÉTRICA elegida.
   //
@@ -334,7 +361,7 @@ function FriendsPageInner() {
     // completo y un item de ejemplo contamina la cifra entera.
     if (!hasSomethingToPublish({ stats: myStats, enrichedItems })) { await refresh(); return true }
     try {
-      const res = await api({ action: 'sync', displayName, avatar, stats: myStats })
+      const res = await api({ action: 'sync', displayName, avatar, stats: myStats, periodYear: calcPeriod.year, periodMonth: calcPeriod.month })
       setVerified(!!res?.verified)
       // Publicar desde acá satisface la cadencia diaria del tablero: sin esto,
       // quien entra a /friends todos los días igual dispararía la publicación de
@@ -347,14 +374,34 @@ function FriendsPageInner() {
       reloadGlobal()
       return true
     } catch (e) {
+      if (e.code === 'stale_period') {
+        refreshPeriodClock()
+        const now = currentPeriod()
+        const sent = { periodYear: calcPeriod.year, periodMonth: calcPeriod.month }
+        if (canRecoverStalePeriod(sent) && !recoveredPeriodsRef.current.has(now.monthKey)) {
+          recoveredPeriodsRef.current.add(now.monthKey)
+          recoverAfterSyncRef.current = true
+          if (silent) return false
+        }
+      }
       flash(e.message, 'warn')
       return false
     }
-  }, [api, myStats, enrichedItems, friendsDisabled, publishBlocked, displayName, avatar, refresh, reloadGlobal, flash, saveSettings, t])
+  }, [api, myStats, enrichedItems, friendsDisabled, publishBlocked, displayName, avatar, refresh, reloadGlobal, flash, saveSettings, t, calcPeriod.year, calcPeriod.month])
 
   const doSync = useCallback((opts) => {
     if (syncInflightRef.current) return syncInflightRef.current
-    const p = doSyncRaw(opts).finally(() => { syncInflightRef.current = null })
+    const p = doSyncRaw(opts).finally(() => {
+      syncInflightRef.current = null
+      // Se rearma el efecto automático solo después de liberar la publicación
+      // en curso. Una sola vez por período; no se reenvían las cifras viejas.
+      if (recoverAfterSyncRef.current) {
+        recoverAfterSyncRef.current = false
+        syncedRef.current = false
+        lastSyncTryRef.current = 0
+        setStaleRecovery((n) => n + 1)
+      }
+    })
     syncInflightRef.current = p
     return p
   }, [doSyncRaw])
@@ -377,6 +424,21 @@ function FriendsPageInner() {
     if (!user || dataLoading || friendsDisabled) return
     refresh()
   }, [user, dataLoading, friendsDisabled, refresh])
+
+  // Al cambiar el período (año o mes) con la pantalla abierta, se vuelven a
+  // pedir grupos y ranking, y se permite publicar de nuevo.
+  const seenPeriodRef = useRef(null)
+  useEffect(() => {
+    if (seenPeriodRef.current === null) { seenPeriodRef.current = periodDayKey; return }
+    if (seenPeriodRef.current === periodDayKey) return
+    seenPeriodRef.current = periodDayKey
+    syncedRef.current = false
+    setGroups((gs) => (gs ? maskGroups(gs) : gs))
+    setGlobal(null)
+    if (!user || friendsDisabled) return
+    refresh()
+    reloadGlobal()
+  }, [periodDayKey, user, friendsDisabled, refresh, reloadGlobal, maskGroups])
 
   useEffect(() => {
     if (syncedRef.current) return
@@ -402,7 +464,7 @@ function FriendsPageInner() {
     if (Date.now() - lastSyncTryRef.current < 60000) return
     lastSyncTryRef.current = Date.now()
     doSync({ silent: true }).then((ok) => { if (ok) syncedRef.current = true })
-  }, [user, dataLoading, publishBlocked, friendsDisabled, settings?._lastFriendsPublish, settings?._lastFriendsPublishAt, settings?._lastFriendsPublishVersion, myStats, enrichedItems, doSync])
+  }, [user, dataLoading, publishBlocked, friendsDisabled, settings?._lastFriendsPublish, settings?._lastFriendsPublishAt, settings?._lastFriendsPublishVersion, myStats, enrichedItems, doSync, periodDayKey, staleRecovery])
 
   const handleUpdate = useCallback(async () => {
     setBusy(true)

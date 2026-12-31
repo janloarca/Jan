@@ -44,6 +44,8 @@ import { isDailyAccrual } from '@/lib/dailyAccrual'
 import { attributeYtd, deriveBrokerStart, pickAnchorBreakdown } from '@/lib/ytdAttribution'
 import { snapshotAssetsUSD, assetOnlyFlows, dropManualBrokerFlows, ibkrItemIds } from '@/lib/assetReturns'
 import { buildPublishPayload, publishDayKey, shouldPublishToday, publishBlockedBy, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
+import { currentPeriod, isCurrentYearCalibration, periodFromDayKey, canRecoverStalePeriod } from '@/lib/friendsPeriod'
+import usePeriodClock, { refreshPeriodClock } from '@/hooks/usePeriodClock'
 import { isScopedView, transactionsForItems } from '@/lib/portfolioScope'
 import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow } from '@/lib/ledgerFlows'
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
@@ -2032,6 +2034,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   // Sin esto, un `returnYTD` en null es indistinguible entre "todavía no llega"
   // y "no se puede medir", y toda pantalla que imprima esos dos casos igual
   // (Amigos imprimía "-" para ambos) miente en uno de los dos.
+  const periodDayKey = usePeriodClock()
   const [ytdResolved, setYtdResolved] = useState(false)
   useEffect(() => {
     // Sin activos no hay nada que reconstruir, y esa ausencia YA es la
@@ -2113,7 +2116,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           // el 1 de enero a ~$1,780 el 15, así que medir el 6 le daba $1,661.52
           // y su fila quedaba $127 lejos de su propia gráfica, sin que ningún
           // otro término estuviera mal.
-          const yearStartTs = Date.UTC(new Date().getUTCFullYear(), 0, 1)
+          const yearStartTs = Date.UTC(currentPeriod().year, 0, 1)
           const atYearStart = pts.find((p) => p && p.byKey
             && new Date(p.ts).getUTCFullYear() === new Date(yearStartTs).getUTCFullYear()
             && new Date(p.ts).getUTCMonth() === 0 && new Date(p.ts).getUTCDate() === 1)
@@ -2168,7 +2171,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     }
     fetchJan1()
     return () => { cancelled = true }
-  }, [dataLoading, enrichedItems, portfolioItems, viewTransactions, lots, convert, baseCurrency])
+  }, [dataLoading, enrichedItems, portfolioItems, viewTransactions, lots, convert, baseCurrency, periodDayKey])
 
   // Whether the auto-imported IBKR cash flows (_source:'ibkr') enter the Dietz math
   // depends on the SOURCE of the start anchor:
@@ -2264,10 +2267,13 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   const assetDietzTransactions = useMemo(() => dropLedgerSupersededFlows(dropManualBrokerFlows(assetOnlyFlows(dietzTransactions, debtIds), ibkrIds), ledgerIds), [dietzTransactions, debtIds, ibkrIds, ledgerIds])
 
   const { returnYTD, returnYTDRaw, ytdChange, returnSinceStart, sinceStartDate, ytdCalibrated, ytdStartValue, ytdStartTs, ytdStartSrc, ytdFlowsUsed, ytdStartLate, ytdStartLateByAccount, ytdAnchorDoc, ytdStartMissingLate, ytdLateToPersist } = useMemo(() => {
-    const year = new Date().getUTCFullYear()
+    const year = currentPeriod().year
     const yearStartTs = Date.UTC(year, 0, 1)
     const todayStr = new Date().toISOString().split('T')[0]
-    const ytdCals = accountCalibrations.filter((c) => c._calibrationKind === 'ytd' && c.date <= todayStr)
+    // Solo las calibraciones YTD del año en curso (o del cierre de diciembre
+    // anterior, la misma ventana del ancla). Una del 1 de enero pasado
+    // reemplazaba el arranque del año nuevo por el del año anterior.
+    const ytdCals = accountCalibrations.filter((c) => c._calibrationKind === 'ytd' && c.date <= todayStr && isCurrentYearCalibration(c))
     const allCals = accountCalibrations.filter((c) => c._calibrationKind === 'all' && c.date <= todayStr)
     const toUSD = (v) => convert(v, baseCurrency, 'USD')
     let startVal = null
@@ -2622,7 +2628,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // banda, asi que el YTD mas roto se publicaba como +200.00% exacto y
     // encabezaba el ranking (el defecto que FASE JA5 vino a cerrar).
     return { returnYTD: clampedPct, returnYTDRaw: effPct, ytdChange: adjAbs, returnSinceStart, sinceStartDate, ytdCalibrated: calibrated, ytdStartValue: startVal, ytdStartTs: startTs, ytdStartSrc: anchorSrc, ytdFlowsUsed: ytdFlows, ytdStartLate: lateAdd, ytdStartLateByAccount: lateByAccount, ytdAnchorDoc: (anchorDoc && !ytdCalApplied) ? anchorDoc : null, ytdStartMissingLate: anchorDoc ? missingLate : 0, ytdLateToPersist: lateToPersist }
-  }, [ytdEndpoints, jan1Value, jan1Ts, jan1Transactional, totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, accountCalibrations, portfolioItems, settings, transactions])
+  }, [ytdEndpoints, jan1Value, jan1Ts, jan1Transactional, totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, accountCalibrations, portfolioItems, settings, transactions, periodDayKey])
 
   // FASE RX: guarda UNA vez el arranque medido de los activos tardios (ver el
   // memo de arriba). Fusiona por campo, asi que solo agrega llaves nuevas; una
@@ -3419,8 +3425,9 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   // the prior month-end snapshot; null when there's no reliable month anchor.
   const returnMTDRaw = useMemo(() => {
     const now = new Date()
-    const year = now.getUTCFullYear()
-    const month = now.getUTCMonth()
+    const period = currentPeriod(now)
+    const year = period.year
+    const month = period.month - 1
     if (totalAssets <= 0) return null
     const anchor = findMonthStartAnchor(augmentedSnapshots, year, month)
     // FASE LU: mismo universo que el YTD, solo activos (se publica a Amigos).
@@ -3484,7 +3491,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // Crudo: la banda la aplica `boundedPct` al publicar (ver returnYTDRaw).
     // Quien lo MUESTRA lo clampea abajo.
     return pct
-  }, [totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, settings?.ledgerAccounts, transactions, portfolioItems])
+  }, [totalAssets, assetTransactions, assetDietzTransactions, convert, baseCurrency, augmentedSnapshots, convertSnapshot, settings?.ledgerAccounts, transactions, portfolioItems, periodDayKey])
 
   // Lo que se MUESTRA: el mismo MTD acotado a la banda representable.
   const returnMTD = useMemo(
@@ -3504,7 +3511,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     const key = String(ibkrItems[0]._ledgerAccount)
     const acct = la[key]
     const liveEnd = ibkrItems.reduce((s, it) => s + getItemValue(it), 0)
-    const today = new Date().toISOString().slice(0, 10)
+    const today = currentPeriod().dayKey
     const daily = ledgerShapeByKey[key] || []
     const ytdRec = computeReconciledAccountTWR({ ledgerAccount: acct, ledgerKey: key, transactions, daily, period: 'YTD', today, endValue: liveEnd > 0 ? liveEnd : null, convert, baseCurrency })
     const mtdRec = computeReconciledAccountTWR({ ledgerAccount: acct, ledgerKey: key, transactions, daily, period: 'MTD', today, endValue: liveEnd > 0 ? liveEnd : null, convert, baseCurrency })
@@ -3513,7 +3520,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       mtd: mtdRec?.pct ?? baseScoped.mtd,
       day: baseScoped.day,
     }
-  }, [snapshots, enrichedItems, transactions, convert, baseCurrency, ledgerAccountsSetting, ledgerShapeByKey])
+  }, [snapshots, enrichedItems, transactions, convert, baseCurrency, ledgerAccountsSetting, ledgerShapeByKey, periodDayKey])
 
   // Mapa canónico { [accountKey]: { pct, gain, source } } de YTD TWR por cuenta
   // para alinear Desglose YTD, Asignación por Institución y Mundo.
@@ -3546,6 +3553,8 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   // aviso acá sería ruido sobre una pantalla que está haciendo otra cosa.
   const friendsPublishRunningRef = useRef(false)
   const friendsPublishAttemptRef = useRef({ dayKey: null, tries: 0 })
+  const friendsRecoveredPeriodsRef = useRef(new Set())
+  const [friendsPublishRecovery, setFriendsPublishRecovery] = useState(0)
   useEffect(() => {
     if (!publishFriends) return
     if (!user || settings?.friendsEnabled === false) return
@@ -3571,11 +3580,15 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       enrichedItems, returnYTD: returnYTDRaw, returnMTD: returnMTDRaw, dailyChange, totalAssets,
       ibkrReturnYTD: ibkrReturns.ytd, ibkrReturnMTD: ibkrReturns.mtd, ibkrDayChange: ibkrReturns.day,
       profile, user,
+      // El período con el que se calcularon estas cifras (el del último
+      // recálculo), no el del instante del envío.
+      period: periodFromDayKey(periodDayKey) || currentPeriod(),
     })
     if (!payload) return
     friendsPublishRunningRef.current = true
     friendsPublishAttemptRef.current = { dayKey, tries: (att.dayKey === dayKey ? att.tries : 0) + 1 }
     ;(async () => {
+      let recover = false
       try {
         const res = await authFetch('/api/friends', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3584,12 +3597,28 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         // authFetch NO lanza ante un 4xx/5xx (la lección de lib/ibkrVault.js):
         // sin leer el status, un fallo del servidor estampaba el día y la fila
         // quedaba sin publicar hasta mañana.
-        if (!res.ok) return
+        if (!res.ok) {
+          if (res.status === 409) {
+            const data = await res.json().catch(() => null)
+            if (data?.code === 'stale_period') {
+              refreshPeriodClock()
+              const now = currentPeriod()
+              if (canRecoverStalePeriod(payload) && !friendsRecoveredPeriodsRef.current.has(now.monthKey)) {
+                friendsRecoveredPeriodsRef.current.add(now.monthKey)
+                recover = true
+              }
+            }
+          }
+          return
+        }
         await saveSettings({ _lastFriendsPublish: dayKey, _lastFriendsPublishAt: new Date().toISOString(), _lastFriendsPublishVersion: PUBLISH_SCHEMA_VERSION })
       } catch {
         // Silencio a propósito: ver arriba.
       } finally {
         friendsPublishRunningRef.current = false
+        // Una sola recuperación por período. El efecto publica las cifras
+        // recalculadas, con sus compuertas de siempre.
+        if (recover) setFriendsPublishRecovery((n) => n + 1)
       }
     })()
   }, [
@@ -3599,6 +3628,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // Los CRUDOS, que son los que el cuerpo lee. Con los saturados, un retorno
     // que se mueve DENTRO de la zona de clamp no re-dispara el efecto.
     enrichedItems, returnYTDRaw, returnMTDRaw, dailyChange, totalAssets, ibkrReturns, profile, saveSettings,
+    periodDayKey, friendsPublishRecovery,
   ])
 
   const annualDividends = useMemo(() => {
@@ -4503,6 +4533,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
 
     // Computed values
     baseCurrency, netWorth, totalAssets, dailyChange, yearlyChange,
+    periodDayKey,
     returnYTD, returnYTDRaw, ytdChange, returnSinceStart, sinceStartDate, returnMTD, returnMTDRaw, ytdCalibrated, ytdBreakdown, ytdBreakdownReason, ytdBreakdownDetail, ytdBreakdownTerms, ytdDegradedAccounts, ytdResolved, accountYtdTwr, historyBusy, assetTransactions,
     // El valor con el que arrancó el año, o sea contra QUÉ se midió returnYTD.
     // Adición pura: ya se calculaba acá dentro (alimenta el desglose por
