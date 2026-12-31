@@ -818,8 +818,16 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     const bucketKeyFor = (it) => `${IBKR_UNKNOWN_KEY_PREFIX}${it.institution || ''}__${getTypeCategory(it)}`
     const cached = historicalItemsRef.current || {}
     const missingMonths = pastMonths.filter(mk => {
-      if (generation > 0 && monthGenRef.current[mk] !== generation) return true
       const monthData = cached[mk]
+      // Revisión COO del rollover 2027: un mes de un año ANTERIOR que ya está
+      // guardado se da por cerrado SIEMPRE, tenga firma o no y coincida o no
+      // la firma. Antes, la invalidación por generación (un snapshot diario
+      // nuevo cambia snapshotSig) y la firma distinta recomputaban y pisaban
+      // los 12 cierres de 2026 con el saldo de hoy (medido en enero 2027).
+      // Un mes de un año anterior SIN doc se sigue calculando como siempre.
+      if (monthData && Object.keys(monthData).length > 0
+        && Number(String(mk).slice(0, 4)) < Number(String(currentMonthKey).slice(0, 4))) return false
+      if (generation > 0 && monthGenRef.current[mk] !== generation) return true
       if (!monthData) return true
       // Rollover 2027: un mes de un año ANTERIOR que ya está guardado pero SIN
       // firma (guardado antes de FASE OA) se da por cerrado: la carga
