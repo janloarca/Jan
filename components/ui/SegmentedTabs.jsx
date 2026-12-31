@@ -29,6 +29,7 @@ export default function SegmentedTabs({
   deps = [],
   ariaLabel,
   className = '',
+  wrap = false,
 }) {
   const fade = useEdgeFade([value, tabs.length, ...deps])
   const pad = variant === 'range' ? 'px-3 py-1.5' : 'px-3 py-1.5'
@@ -38,7 +39,7 @@ export default function SegmentedTabs({
       ref={fade.ref}
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex items-center gap-0.5 p-1 rounded-[10px] max-w-full overflow-x-auto ${className}`}
+      className={`flex items-center gap-0.5 p-1 rounded-[10px] max-w-full ${wrap ? 'flex-wrap justify-center' : 'overflow-x-auto'} ${className}`}
       style={{ backgroundColor: 'var(--bg-subtle)', ...fade.maskStyle }}
     >
       {tabs.map((tb) => {
