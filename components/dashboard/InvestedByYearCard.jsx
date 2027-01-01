@@ -184,7 +184,10 @@ export default function InvestedByYearCard({ transactions, items, snapshots, net
                     neto de esta misma caja. */}
                 {r.gainPct != null && r.startValue != null && (
                   <p className="text-[10px] pt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                    {t(
+                    {r.anchorStartValue != null ? t(
+                      `Rendimiento ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: rendimiento ponderado por el tiempo (TWR), el mismo de la Hoja, medido desde ${fmt(r.anchorStartValue)}.`,
+                      `Return ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: time-weighted return (TWR), the same as in the spreadsheet, measured from ${fmt(r.anchorStartValue)}.`
+                    ) : t(
                       `Rendimiento ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: medido sobre los ${fmt(r.startValue)} del inicio más tus aportes ponderados por el tiempo que estuvieron invertidos, no sobre el invertido de este año.`,
                       `Return ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: measured against the ${fmt(r.startValue)} you started with plus your contributions weighted by how long they were invested, not against this year's invested amount.`
                     )}
