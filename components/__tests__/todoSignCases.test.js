@@ -77,6 +77,36 @@ beforeEach(() => {
 
 const other = { id: 'o', type: 'Bank', symbol: 'OTRA', name: 'Otra', institution: 'Otra', quantity: 1, currentPrice: 50, purchasePrice: 50, currency: 'USD', acquisitionDate: '2026-01-05' }
 
+it('TODO de Banco Industrial: cuatro traspasos a IBKR no se leen como pérdida', async () => {
+  const startUsd = 12000 / 7.8
+  const dropped = 4 * 1624.5 / 7.8
+  const endUsd = startUsd - dropped
+  const bi = { id: 'bi', type: 'Bank', symbol: 'BI', name: 'BI', institution: 'Banco Industrial', quantity: 1, currentPrice: endUsd, purchasePrice: startUsd, currency: 'USD', _originalCurrency: 'GTQ', acquisitionDate: '2026-01-05' }
+  const ib = { id: 'ib', type: 'Stock', symbol: 'VOO', name: 'VOO', institution: 'Interactive Brokers', quantity: 1, currentPrice: 5000, purchasePrice: 5000, currency: 'USD', acquisitionDate: '2026-01-05' }
+  const toUsd = (amt, from) => (String(from).toUpperCase() === 'GTQ' ? amt / 7.8 : amt)
+  await renderChart({
+    items: [bi, ib, other],
+    convert: toUsd,
+    transactions: [1, 2, 3, 4].map((n) => ({
+      id: `tr${n}`, type: 'TRANSFER', date: '2026-09-25',
+      totalAmount: 1624.5, currency: 'GTQ', _toAmount: 208.27, _toCurrency: 'USD',
+      _originItemId: 'bi', _linkedItemId: 'ib', _source: 'manual_transfer',
+    })),
+    points: [
+      { ts: Date.UTC(2026, 0, 5), total: startUsd },
+      { ts: Date.UTC(2026, 8, 24), total: startUsd },
+      { ts: Date.UTC(2026, 8, 25), total: endUsd },
+      { ts: Date.UTC(2026, 11, 31), total: endUsd },
+    ],
+  })
+  const text = await openPeriod('ALL', 'Banco Industrial')
+  const change = headerChange(text)
+  expect(change).toBeTruthy()
+  expect(Math.abs(change.abs)).toBeLessThan(1)
+  expect(Math.abs(change.pct)).toBeLessThan(0.5)
+  expectSameSign(text)
+})
+
 it('un retiro en TODO suma de vuelta y el $ y el % quedan positivos', async () => {
   await renderChart({
     items: [

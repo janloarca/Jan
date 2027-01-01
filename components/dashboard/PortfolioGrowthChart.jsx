@@ -21,6 +21,7 @@ import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTic
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { chartFlowsForHeaderYtd, correctLedgerSnapshots } from '@/lib/ledgerAnchorYtd'
 import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
+import { flowsForAccountView } from '@/lib/internalTransferFlows'
 import { calendarDate, calendarMonthStartTs, calendarToday, calendarYear, calendarYearStartTs } from '@/lib/calendarClock'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
@@ -440,6 +441,10 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         // El ledger de una cuenta conciliada nunca es flujo de otra cuenta.
         return false
       }
+      // Un traspaso nombra origen Y destino. Mirar solo el destino dejaba
+      // fuera el retiro de la cuenta que envió el dinero.
+      if (tx._originItemId && scopedIds.has(tx._originItemId)) return true
+      if (tx._destinationItemId && scopedIds.has(tx._destinationItemId)) return true
       if (tx._linkedItemId && scopedIds.has(tx._linkedItemId)) return true
       if (tx._linkedItemId && allItemIds.has(tx._linkedItemId)) return false
       if ((tx._source === 'ibkr' || tx._source === 'inferred_flow') && sym.startsWith('CASH')) return scopedHasIbkr
@@ -447,6 +452,22 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         (scopedHasCash && sym.startsWith('CASH'))
     })
   }, [transactions, scopedItems, shownInst, allItemIds])
+
+  // Patas de traspaso de ESTA cuenta, como depósito o retiro. En "Todas" no
+  // se agregan: las dos patas se cancelan y el encabezado del portafolio no
+  // las trata como aporte. El TWR compartido solo netea DEPOSIT/WITHDRAWAL.
+  const scopedFlowTx = useMemo(() => {
+    if (shownInst === 'ALL') return scopedTransactions
+    const ids = new Set((scopedItems || []).map((it) => it && it.id).filter(Boolean))
+    const legs = flowsForAccountView(transactions || [], items || [], {
+      scopedIds: ids,
+      convert,
+      baseCurrency,
+      today: calendarToday(),
+    }).filter((tx) => tx && tx._internalTransferLeg)
+    if (legs.length === 0) return scopedTransactions
+    return [...(scopedTransactions || []), ...legs]
+  }, [shownInst, scopedTransactions, scopedItems, transactions, items, convert, baseCurrency])
 
   // When the manually-added (non-IBKR) assets were first created. Daily snapshots
   // from before this date are broker-only and need the manual-asset overlay; later
@@ -870,6 +891,20 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         const amount = convert ? convert(raw, tx.currency || 'USD', bc) : raw
         return { date: String(tx.date).slice(0, 10), amount: (tx.type || '').toUpperCase() === 'WITHDRAWAL' ? -amount : amount }
       })
+    // Traspaso hacia o desde esta cuenta conciliada que el ledger no trajo
+    // como depósito/retiro: la pata igual movió el NAV y tiene que netearse.
+    const ledgerIds = new Set((scopedItems || []).map((it) => it && it.id).filter(Boolean))
+    for (const leg of flowsForAccountView(transactions || [], items || [], {
+      scopedIds: ledgerIds, convert, baseCurrency: bc, today: calendarToday(),
+    })) {
+      if (!leg || !leg._internalTransferLeg || !leg.date) continue
+      const raw = Math.abs(Number(leg.totalAmount ?? 0)) || 0
+      const amount = convert ? convert(raw, leg.currency || 'USD', bc) : raw
+      flows.push({
+        date: String(leg.date).slice(0, 10),
+        amount: leg.type === 'WITHDRAWAL' ? -amount : amount,
+      })
+    }
     // Solo la forma de ESTA cuenta. dataPoints de otra institución, o de
     // antes de que el fetch de 6M vuelva, no se usan: sin forma, el tramo
     // se reparte lineal entre anclas y el nivel sigue siendo el NAV.
@@ -901,7 +936,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       return { ts, date: new Date(ts), value: p.v, src: 'ledger', transactional: true }
     })
     return chartPoints.length > 0 ? { ...view, chartPoints } : null
-  }, [ledgerAccount, transactions, scopedLedgerKey, convert, baseCurrency, shapeFor, shownInst, dataPoints, period, customRange, currentTotal])
+  }, [ledgerAccount, transactions, scopedLedgerKey, scopedItems, items, convert, baseCurrency, shapeFor, shownInst, dataPoints, period, customRange, currentTotal])
   const ledgerPoints = ledgerPack?.chartPoints || null
   const ledgerMode = !!ledgerPoints
 
@@ -1674,12 +1709,12 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   )
   const returnTransactions = useMemo(
     () => {
-      const base = (flowAware || apiTransactional) ? (scopedTransactions || []) : (scopedTransactions || []).filter((tx) => tx._source !== 'ibkr')
+      const base = (flowAware || apiTransactional) ? (scopedFlowTx || []) : (scopedFlowTx || []).filter((tx) => tx._source !== 'ibkr')
       return chartFlowsForHeaderYtd(base, transactions, items, {
         shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
       })
     },
-    [flowAware, apiTransactional, scopedTransactions, transactions, items, shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency]
+    [flowAware, apiTransactional, scopedFlowTx, transactions, items, shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency]
   )
   // Single return series: TWR with the broker's own methodology (chained
   // sub-period returns off the NAV series, external flows at the start of each
@@ -1752,7 +1787,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     // ancla del encabezado: los aportes son los mismos que netea el encabezado
     // (sin el depósito del ledger que es un traspaso interno). El resto de
     // vistas y rangos recibe la MISMA lista de siempre.
-    const contributionFlows = chartFlowsForHeaderYtd(scopedTransactions || [], transactions, items, {
+    const contributionFlows = chartFlowsForHeaderYtd(scopedFlowTx || [], transactions, items, {
       shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
     })
     const txEvents = (contributionFlows || [])
@@ -1842,7 +1877,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       ), 0)
       : null
     return line
-  }, [chartData, scopedTransactions, scopedItems, shownMode, convert, baseCurrency, lots, ledgerMode, shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, transactions, items])
+  }, [chartData, scopedTransactions, scopedFlowTx, scopedItems, shownMode, convert, baseCurrency, lots, ledgerMode, shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, transactions, items])
 
   // FASE HP. La MISMA reparación que corre sola en useDashboardData, pero
   // disparada por el usuario y con reporte a la vista. Reusa los helpers puros
@@ -2282,7 +2317,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     const startTs = measuredData.length > 0 ? measuredData[0].ts : null
     const endTs = measuredData.length > 0 ? measuredData[measuredData.length - 1].ts : null
     if (startTs == null || endTs == null) return []
-    const source = chartFlowsForHeaderYtd(scopedTransactions || [], transactions, items, {
+    const source = chartFlowsForHeaderYtd(scopedFlowTx || [], transactions, items, {
       shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
     })
     const startDay = new Date(startTs).toISOString().slice(0, 10)
