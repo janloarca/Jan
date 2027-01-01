@@ -178,6 +178,10 @@ export function useFirestoreItems() {
   const [financeTransactions, setFinanceTransactions] = useState(initCache?.financeTransactions || [])
   const [goals, setGoals] = useState(initCache?.goals || null)
   const [settings, setSettings] = useState(initCache?.settings || null)
+  // Usuario cuyas preferencias se leyeron con éxito en ESTE montaje y no existen.
+  // Distingue "no hay documento" de una carga pendiente o fallida: la caché
+  // inicial puede poner loading en false antes de que conteste el servidor.
+  const [preferencesMissingFor, setPreferencesMissingFor] = useState(null)
   const [profile, setProfile] = useState(initCache?.profile || null)
   const [incomePlan, setIncomePlan] = useState(initCache?.incomePlan || null)
   // FASE QA: saldos reales de meses cerrados que el usuario leyó de su estado de
@@ -315,6 +319,7 @@ export function useFirestoreItems() {
         ]), { attempts: 4, baseDelayMs: 500, label: 'firestore settings' })
         if (!cancelled && goalsDoc.exists()) setGoals(sanitizeDoc(goalsDoc.data()))
         if (!cancelled && prefsDoc.exists()) setSettings(sanitizeDoc(prefsDoc.data()))
+        if (!cancelled && !prefsDoc.exists() && !prefsDoc.metadata?.fromCache) setPreferencesMissingFor(currentUid)
         if (!cancelled && profileDoc.exists()) setProfile(sanitizeDoc(profileDoc.data()))
         if (!cancelled && planDoc.exists()) setIncomePlan(sanitizeDoc(planDoc.data()))
         if (!cancelled && obsDoc.exists()) setSheetObservations(sanitizeObservations(obsDoc.data()))
@@ -1545,7 +1550,7 @@ export function useFirestoreItems() {
   }, [uid, snapshots])
 
   return {
-    items, snapshots, transactions, alerts, lots, portfolios, financeTransactions, goals, settings, profile, incomePlan, sheetObservations, loading, loadError, financeLoadError, financeReady,
+    items, snapshots, transactions, alerts, lots, portfolios, financeTransactions, goals, settings, preferencesMissingFor, profile, incomePlan, sheetObservations, loading, loadError, financeLoadError, financeReady,
     addItem, updateItem, deleteItem, deleteAllItems, deleteItemGroup,
     saveSnapshot, deleteSnapshot, deleteAllSnapshots, deleteDemoData,
     addTransaction, updateTransaction, deleteTransaction, deleteAllTransactions,

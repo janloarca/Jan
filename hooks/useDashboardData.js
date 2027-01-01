@@ -104,7 +104,7 @@ const backfillDoneByUser = new Map()
 export function useDashboardData({ user, lang, activePortfolio, activeEntity = '__all__', publishFriends = false }) {
   const firestoreData = useFirestoreItems()
   const {
-    items, snapshots: rawSnapshots, transactions, goals, settings, profile,
+    items, snapshots: rawSnapshots, transactions, goals, settings, preferencesMissingFor, profile,
     loading: dataLoading, loadError, financeReady, addItem, updateItem, deleteItem,
     deleteAllItems, deleteItemGroup, saveSnapshot, deleteSnapshot, deleteAllSnapshots, deleteDemoData,
     addTransaction, updateTransaction, deleteTransaction, deleteAllTransactions,
@@ -126,12 +126,16 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
   // dispositivo), nunca en cada carga.
   const timeZoneSavedRef = useRef(null)
   useEffect(() => {
-    if (dataLoading || !user || !settings || !saveSettings) return
-    const tz = timeZoneToPersist(settings.timeZone)
+    if (dataLoading || !user || !saveSettings) return
+    // Sin documento de preferencias: solo después de confirmar que no existe.
+    // saveSettings usa merge, así que conserva cualquier preferencia existente.
+    const missing = settings == null && preferencesMissingFor === user.uid && !!user.uid
+    if (!settings && !missing) return
+    const tz = timeZoneToPersist((settings ?? {}).timeZone)
     if (!tz || timeZoneSavedRef.current === tz) return
     timeZoneSavedRef.current = tz
     Promise.resolve(saveSettings({ timeZone: tz })).catch(() => {})
-  }, [dataLoading, user, settings, saveSettings])
+  }, [dataLoading, user, settings, preferencesMissingFor, saveSettings])
 
   // Per-account calibration anchors (_account) hold ONE account's solved start
   // value, not portfolio NAV: they must never enter the NAV series (chart,

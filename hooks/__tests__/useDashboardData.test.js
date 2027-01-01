@@ -613,6 +613,49 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
       unmount()
     })
 
+    it('sin documento de preferencias guarda la zona una sola vez al terminar de cargar', async () => {
+      const tzSaves = () => fakeFirestore.saveSettings.mock.calls.filter((c) => 'timeZone' in (c[0] || {}))
+      const { rerender, unmount } = setup({ ...base, firestore: { items: enriched, settings: null, loading: true, preferencesMissingFor: 'u1' } })
+      await act(async () => {})
+      expect(tzSaves()).toHaveLength(0)
+
+      // La caché puede terminar la carga general antes de leer las preferencias.
+      fakeFirestore.loading = false
+      fakeFirestore.preferencesMissingFor = null
+      rerender()
+      await act(async () => {})
+      expect(tzSaves()).toHaveLength(0)
+
+      fakeFirestore.preferencesMissingFor = 'otro-usuario'
+      rerender()
+      await act(async () => {})
+      expect(tzSaves()).toHaveLength(0)
+
+      fakeFirestore.preferencesMissingFor = 'u1'
+      rerender()
+      await act(async () => {})
+      rerender()
+      await act(async () => {})
+      expect(tzSaves()).toHaveLength(1)
+      expect(tzSaves()[0][0]).toEqual({ timeZone: 'America/Guatemala' })
+
+      fakeFirestore.settings = { timeZone: 'America/Guatemala', baseCurrency: 'USD' }
+      rerender()
+      await act(async () => {})
+      expect(tzSaves()).toHaveLength(1)
+      unmount()
+    })
+
+    it('las preferencias existentes se conservan al guardar una zona distinta', async () => {
+      const existing = { timeZone: 'Asia/Tokyo', baseCurrency: 'USD', hideRebalanceSuggestions: true }
+      const { unmount } = setup({ ...base, firestore: { items: enriched, settings: existing } })
+      await act(async () => {})
+      const tzSaves = fakeFirestore.saveSettings.mock.calls.filter((c) => 'timeZone' in (c[0] || {}))
+      expect(tzSaves).toEqual([[{ timeZone: 'America/Guatemala' }]])
+      expect(existing).toEqual({ timeZone: 'Asia/Tokyo', baseCurrency: 'USD', hideRebalanceSuggestions: true })
+      unmount()
+    })
+
     it('si la zona guardada ya es la del navegador, no escribe nada', async () => {
       const tzSaves = () => fakeFirestore.saveSettings.mock.calls.filter((c) => 'timeZone' in (c[0] || {}))
       const { unmount } = setup({ ...base, firestore: { items: enriched, settings: { timeZone: 'America/Guatemala' } } })
