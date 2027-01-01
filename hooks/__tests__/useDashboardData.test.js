@@ -707,11 +707,21 @@ describe('publicar a Amigos: una vez por día y con los datos ya asentados', () 
 describe('FASE LU: el YTD mide activos, la deuda no lo mueve', () => {
   const bank = () => item({ id: 'b1', symbol: 'BANK1', type: 'Bank', quantity: 1, currentPrice: 11000, purchasePrice: 10000 })
   const debt = () => item({ id: 'd9', symbol: 'AIXEN', type: 'Deuda', isDebt: true, quantity: 1, currentPrice: 4000, purchasePrice: 4000, acquisitionDate: '2026-08-25', createdAt: '2026-08-25' })
-  const yr = new Date().getUTCFullYear()
-  const snaps = [
-    { id: `${yr}-01-01`, date: `${yr}-01-01`, netWorthUSD: 10000, totalActivosUSD: 10000, totalDebtUSD: 0, _source: 'daily' },
-    { id: `${yr}-06-01`, date: `${yr}-06-01`, netWorthUSD: 10500, totalActivosUSD: 10500, totalDebtUSD: 0, _source: 'daily' },
-  ]
+  let yr = new Date().getUTCFullYear()
+  let snaps = []
+  // Reloj fijo a mitad de 2026: el snapshot de junio tiene que ser pasado y el
+  // pago de deuda "a mitad de la ventana" posterior al arranque.
+  const { pinDate } = require('../../test-utils/pinDateOnly.cjs')
+  let unpinLU = null
+  beforeAll(() => {
+    unpinLU = pinDate('2026-08-15T12:00:00Z')
+    yr = new Date().getUTCFullYear()
+    snaps = [
+      { id: `${yr}-01-01`, date: `${yr}-01-01`, netWorthUSD: 10000, totalActivosUSD: 10000, totalDebtUSD: 0, _source: 'daily' },
+      { id: `${yr}-06-01`, date: `${yr}-06-01`, netWorthUSD: 10500, totalActivosUSD: 10500, totalDebtUSD: 0, _source: 'daily' },
+    ]
+  })
+  afterAll(() => { if (unpinLU) unpinLU() })
 
   async function run(items, transactions = []) {
     const { result, unmount } = setup({
@@ -1228,6 +1238,12 @@ describe('FASE MW: un flujo del día del ancla no se netea dos veces', () => {
 // del reloj (Dietz pondera los flujos por el tiempo que faltaba), los dólares
 // no. `end − start − flujos` es la misma cuenta cualquier día del año.
 describe('FASE NL: el ancla del YTD sale de UN doc, y ese doc puede estar mal', () => {
+  // Reloj fijo en 2026: estos casos están fechados en 2026 y en 2027 sus
+  // depósitos quedan en el año anterior.
+  const { pinDate } = require('../../test-utils/pinDateOnly.cjs')
+  let unpinYear = null
+  beforeAll(() => { unpinYear = pinDate('2026-08-15T12:00:00Z') })
+  afterAll(() => { if (unpinYear) unpinYear() })
   const yr = 2026
   const acct = () => item({
     id: 'ibkr1', symbol: 'IBKRP', type: 'Stock', quantity: 1,
@@ -1316,6 +1332,12 @@ describe('FASE NL: el ancla del YTD sale de UN doc, y ese doc puede estar mal', 
 // Se afirma sobre DÓLARES por la misma razón de siempre: el % depende del
 // reloj (Dietz pondera los flujos por el tiempo que faltaba).
 describe('FASE NN: una calibración por CUENTA se aplica en memoria, no en el archivo', () => {
+  // Reloj fijo en 2026: estos casos están fechados en 2026 y en 2027 sus
+  // depósitos quedan en el año anterior.
+  const { pinDate } = require('../../test-utils/pinDateOnly.cjs')
+  let unpinYear = null
+  beforeAll(() => { unpinYear = pinDate('2026-08-15T12:00:00Z') })
+  afterAll(() => { if (unpinYear) unpinYear() })
   const yr = 2026
   const acct = () => item({
     id: 'ibkr1', symbol: 'IBKRP', type: 'Stock', quantity: 1,
@@ -1506,6 +1528,12 @@ describe('FASE NU: un snapshot del futuro no entra a la serie', () => {
 //
 // El 2 de enero, medido en vivo, vale 9,305.22 × (1 − 0.403) = 5,555.2.
 describe('FASE NP: el ancla del archivo que su día vecino contradice', () => {
+  // Reloj fijo en 2026: estos casos están fechados en 2026 y en 2027 sus
+  // depósitos quedan en el año anterior.
+  const { pinDate } = require('../../test-utils/pinDateOnly.cjs')
+  let unpinYear = null
+  beforeAll(() => { unpinYear = pinDate('2026-08-15T12:00:00Z') })
+  afterAll(() => { if (unpinYear) unpinYear() })
   const yr = 2026
   const acct = () => item({
     id: 'ibkr1', symbol: 'IBKRP', type: 'Stock', quantity: 1,

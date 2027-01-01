@@ -37,8 +37,8 @@ function makeFirestore(over = {}) {
   }
 }
 
-const yr = new Date().getUTCFullYear()
-const jan1 = Date.UTC(yr, 0, 1)
+let yr = new Date().getUTCFullYear()
+let jan1 = Date.UTC(yr, 0, 1)
 // Valor de arranque por ítem: lo que la ruta real reconstruye para el 1 de
 // enero. El ancla del portafolio completo (30,000) coincide con la suma, así
 // que si el hook la usara por error el YTD de "todos" seguiría bien y el de
@@ -75,16 +75,24 @@ function setup(over = {}) {
   return renderHook(() => useDashboardData(opts))
 }
 
+// Reloj fijo a mitad de 2026: los snapshots de junio tienen que ser pasado y
+// el depósito "a mitad de la ventana" tiene que caer después del arranque.
+// Solo se fija la fecha; los temporizadores siguen reales.
+const { pinDate } = require('../../test-utils/pinDateOnly.cjs')
+let unpin = null
+beforeAll(() => { unpin = pinDate('2026-08-15T12:00:00Z'); yr = new Date().getUTCFullYear(); jan1 = Date.UTC(yr, 0, 1); snaps = buildSnaps() })
+afterAll(() => { if (unpin) unpin() })
 beforeEach(() => { jest.resetModules(); pinReact() })
 
 const bankA = { id: 'a1', name: 'Banco A', symbol: 'BANKA', type: 'Bank', quantity: 1, currentPrice: 22000, purchasePrice: 20000, currency: 'USD', acquisitionDate: '2025-01-05', createdAt: '2025-01-05', portfolioId: 'pA' }
 const bankB = { id: 'b1', name: 'Banco B', symbol: 'BANKB', type: 'Bank', quantity: 1, currentPrice: 11000, purchasePrice: 10000, currency: 'USD', acquisitionDate: '2025-01-05', createdAt: '2025-01-05', portfolioId: 'pB', entityId: 'e2' }
 // Snapshots del patrimonio COMPLETO (30,000 el 1 de enero), como los escribe el
 // tablero: la misma serie que hacía leer -63% a un portafolio que ganó 10%.
-const snaps = [
+let snaps = []
+function buildSnaps() { return [
   { id: `${yr}-01-01`, date: `${yr}-01-01`, netWorthUSD: 30000, totalActivosUSD: 30000, totalDebtUSD: 0, _source: 'daily' },
   { id: `${yr}-06-01`, date: `${yr}-06-01`, netWorthUSD: 31500, totalActivosUSD: 31500, totalDebtUSD: 0, _source: 'daily' },
-]
+] }
 
 async function run(opts, transactions = []) {
   const { result, unmount } = setup({ firestore: { items: [bankA, bankB], snapshots: snaps, transactions }, opts })

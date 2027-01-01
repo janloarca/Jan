@@ -153,7 +153,15 @@ describe('portfolio-history degradacion explicita (FASE HJ)', () => {
 
 describe('fecha de adquisicion no confiable: la posicion de broker no se borra del pasado (FASE HL)', () => {
   const { fetchWithRetry } = require('../../../../../lib/fetchWithRetry')
-  const YEAR = new Date().getUTCFullYear()
+  // Reloj fijo a mitad de 2026: el sello de sync es "hoy", y el caso solo
+  // existe si hoy cae después de los meses previos que deben quedar en cero.
+  // Solo se fija la fecha; los temporizadores siguen reales.
+  const { pinDate } = require('../../../../../test-utils/pinDateOnly.cjs')
+  let unpin = null
+  let YEAR = new Date().getUTCFullYear()
+  let syncStamp = null
+  beforeAll(() => { unpin = pinDate('2026-08-15T12:00:00Z'); YEAR = new Date().getUTCFullYear(); syncStamp = new Date().toISOString().split('T')[0] })
+  afterAll(() => { if (unpin) unpin() })
   const day = (m, d) => Date.UTC(YEAR, m, d) / 1000
   // Serie Yahoo sintetica: precio 100 constante desde enero.
   const yahooOk = () => ({
@@ -172,7 +180,6 @@ describe('fecha de adquisicion no confiable: la posicion de broker no se borra d
   // El caso real: posicion de IBKR cuyo acquisitionDate es el SELLO DEL SYNC
   // (hoy). Sin el flag, el gate `ts < acquiredTs` la pone en CERO todo el año
   // y la reconstruccion entera omite la cuenta del broker.
-  const syncStamp = new Date().toISOString().split('T')[0]
 
   test('sin el flag, el sello de sync borra la posicion del pasado (comportamiento viejo)', async () => {
     const res = await POST(mockRequest({
