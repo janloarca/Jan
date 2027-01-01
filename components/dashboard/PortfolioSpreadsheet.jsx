@@ -1708,21 +1708,41 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
   const currencyBreakdownAt = (mk) => {
     const hist = historicalItems[mk]
     if (!hist || Object.keys(hist).length === 0) return null
+    // COO: la moneda de cada cierre NO se guarda, así que agrupar por la moneda
+    // ACTUAL del ítem solo es inequívoco si todo el portafolio está hoy en la
+    // moneda base (USD) y cada entrada del cierre pertenece a un ítem actual
+    // (sin posiciones vendidas, borradas ni buckets sintéticos de IBKR, cuya
+    // moneda no se conoce). Si no, o si la suma no cuadra con el TOTAL de ese
+    // cierre, la celda queda en blanco en vez de mostrar un reparto dudoso.
+    const byId = new Map(items.filter(it => it && it.id).map(it => [it.id, it]))
+    const bucketOf = (it) => {
+      const cur = it._originalCurrency || it.currency || 'USD'
+      return (cur === 'USD' || cur === '$') ? 'USD' : cur
+    }
+    if (items.some(it => it && bucketOf(it) !== 'USD')) return null
+    const seen = new Set()
+    items.forEach(it => { if (it.id && hist[it.id]) seen.add(it.id) })
+    const foreign = Object.entries(hist).some(([id, v]) => !seen.has(id) && v && Number(v.value))
+    if (foreign) return null
     const out = {}
     let any = false
+    let sum = 0
     items.forEach(it => {
       if (!it.id || !hist[it.id] || isExcludedFromNetWorth(it)) return
       const mag = Number(hist[it.id].value)
       if (!Number.isFinite(mag)) return
       const val = it.isDebt ? -Math.abs(mag) : mag
-      const cur = it._originalCurrency || it.currency || 'USD'
-      const bucket = (cur === 'USD' || cur === '$') ? 'USD' : cur
+      const bucket = bucketOf(it)
       out[bucket] = out[bucket] || { usd: 0, gross: 0 }
       out[bucket].usd += val
       out[bucket].gross += Math.abs(val)
+      sum += val
       any = true
     })
-    return any ? out : null
+    if (!any) return null
+    const total = monthlyTotals[mk]
+    if (total == null || !isFinite(total) || Math.abs(sum - total) > 0.01) return null
+    return out
   }
 
   const isCurrentYear = selectedYear === currentYear
@@ -2815,7 +2835,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                       // Cierre de un año anterior: el desglose por moneda de ESE
                       // cierre guardado, en moneda base (el monto original de
                       // ese cierre no se guarda).
-                      const prior = !isCurrent && priorYearCloseKey(mk) ? currencyBreakdownAt(mk) : null
+                      const prior = !isCurrent && !showOriginal && priorYearCloseKey(mk) ? currencyBreakdownAt(mk) : null
                       const priorVal = prior && prior[cur] ? prior[cur].usd : null
                       return (
                         <td key={mk} className="text-right py-1.5 px-2 text-xs tabular-nums font-mono" style={isCurrent ? { backgroundColor: CURRENT_COL_BG } : undefined}>

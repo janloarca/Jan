@@ -91,7 +91,6 @@ describe('closedYearYtd = YTD del encabezado al 31 dic', () => {
     const h = await headerAt('2026-12-31T20:00:00Z', { items, snapshots: SNAPS_2026, transactions: [] })
     const { closedYearYtd } = require('../../lib/closedYearYtd')
     const closed = closedYearYtd({ year: 2026, snapshots: h.snapshots, accountCalibrations: h.accountCalibrations, items: h.items, transactions: [], convert: (a) => a, baseCurrency: 'USD' })
-    console.log('CMP noflows', h.returnYTD, closed)
     expect(h.returnYTD).not.toBeNull()
     expect(closed).toBeCloseTo(h.returnYTD, 8)
   })
@@ -101,8 +100,18 @@ describe('closedYearYtd = YTD del encabezado al 31 dic', () => {
     const h = await headerAt('2026-12-31T20:00:00Z', { items, snapshots: SNAPS_2026, transactions: TXS })
     const { closedYearYtd } = require('../../lib/closedYearYtd')
     const closed = closedYearYtd({ year: 2026, snapshots: h.snapshots, accountCalibrations: h.accountCalibrations, items: h.items, transactions: TXS, convert: (a) => a, baseCurrency: 'USD' })
-    console.log('CMP flows', h.returnYTD, closed)
     expect(h.returnYTD).not.toBeNull()
     expect(closed).toBeCloseTo(h.returnYTD, 8)
+  })
+})
+
+describe('closedYearYtd: solo con snapshot del 31 de diciembre', () => {
+  test('si la serie del año termina antes del 31 dic, queda en blanco', () => {
+    const { closedYearYtd } = require('../../lib/closedYearYtd')
+    const items = [bank(11000)]
+    const full = closedYearYtd({ year: 2026, snapshots: SNAPS_2026, items, transactions: [], convert: (a) => a, baseCurrency: 'USD' })
+    expect(full).not.toBeNull()
+    const early = SNAPS_2026.filter(s => s.date !== '2026-12-31').concat([snap('2026-12-24', 10900)])
+    expect(closedYearYtd({ year: 2026, snapshots: early, items, transactions: [], convert: (a) => a, baseCurrency: 'USD' })).toBeNull()
   })
 })
