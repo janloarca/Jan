@@ -262,7 +262,7 @@ export function shareLabel(value, total) {
   return `${p.toFixed(0)}%`
 }
 
-export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateItem, onEditItem, onShowItemInfo, onAddTransaction, onUpdateTransaction, onDeleteTransaction, returnYTD, netWorth, convert, baseCurrency, onSaveItemSnapshots, onLoadItemSnapshots, observations, onSaveObservations, lots, transactions, onRegisterRecalculate, readOnly = false }) {
+export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateItem, onEditItem, onShowItemInfo, onAddTransaction, onUpdateTransaction, onDeleteTransaction, returnYTD, netWorth, convert, baseCurrency, onSaveItemSnapshots, onLoadItemSnapshots, observations, onSaveObservations, lots, transactions, onRegisterRecalculate, readOnly = false, valuesPending = false }) {
   const t = (es, en) => lang === 'es' ? es : en
   const [showOriginal, setShowOriginal] = useState(false)
   const [loadingHistory, setLoadingHistory] = useState(false)
@@ -2138,24 +2138,44 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
           mes anterior. Las cifras de este mes son las mismas que alimentan la
           fila TOTAL; las del mes anterior salen de las mismas particiones
           (monthlyAssetTotals / monthlyDebtTotals / monthlyTotals). */}
-      {isCurrentYear && months[months.length - 1] === currentMonthKey && (() => {
-        const pm = prevMonthKey
+      {(() => {
+        // Las tarjetas no desaparecen al mirar un año anterior ni año a año.
+        // Año anterior (vista mensual): el cierre GUARDADO de diciembre de ese
+        // año, solo lectura. Año a año: las cifras de HOY, rotuladas como año
+        // actual, porque esa vista no tiene un solo año seleccionado.
+        const priorMonthly = viewMode === 'monthly' && selectedYear < currentYear
+        const closeKey = `${selectedYear}-12`
+        const novKey = `${selectedYear}-11`
+        const cy = Number(String(currentMonthKey).slice(0, 4))
+        const cm = Number(String(currentMonthKey).slice(5, 7))
+        const prevLiveKey = cm === 1 ? `${cy - 1}-12` : `${cy}-${String(cm - 1).padStart(2, '0')}`
+        const pm = priorMonthly ? novKey : (viewMode === 'yoy' ? prevLiveKey : prevMonthKey)
         const prevA = pm ? monthlyAssetTotals[pm] : null
         const prevD = pm ? monthlyDebtTotals[pm] : null
         const prevN = pm ? monthlyTotals[pm] : null
+        const cardAssets = priorMonthly ? monthlyAssetTotals[closeKey] : totalAssets
+        const cardDebt = priorMonthly ? monthlyDebtTotals[closeKey] : totalDebt
+        const cardNet = priorMonthly ? monthlyTotals[closeKey] : grandTotal
+        const livePending = valuesPending && !priorMonthly
         const cards = [
-          { key: 'a', label: t('Activos', 'Assets'), val: totalAssets, prev: prevA, goodUp: true },
-          { key: 'd', label: t('Deuda', 'Debt'), val: totalDebt, prev: prevD, goodUp: false },
-          { key: 'n', label: t('Patrimonio neto', 'Net worth'), val: grandTotal, prev: prevN, goodUp: true },
+          { key: 'a', label: t('Activos', 'Assets'), val: cardAssets, prev: prevA, goodUp: true },
+          { key: 'd', label: t('Deuda', 'Debt'), val: cardDebt, prev: prevD, goodUp: false },
+          { key: 'n', label: t('Patrimonio neto', 'Net worth'), val: cardNet, prev: prevN, goodUp: true },
         ]
+        const cardsCaption = priorMonthly
+          ? t(`Cierre de diciembre ${selectedYear} · solo lectura`, `December ${selectedYear} close · read only`)
+          : (viewMode === 'yoy' ? t(`Año actual ${currentYear} · cifras de hoy`, `Current year ${currentYear} · today's figures`) : null)
         return (
           <div className="px-4 pb-3">
+            {cardsCaption && (
+              <p className="text-xs mb-1.5" style={{ color: 'var(--text-muted)' }}>{cardsCaption}</p>
+            )}
             <div
               className="grid grid-cols-3 rounded-xl border overflow-hidden"
               style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-hairline)' }}
             >
               {cards.map((c, idx) => {
-                const delta = (c.prev != null && isFinite(c.prev)) ? c.val - c.prev : null
+                const delta = (!livePending && c.val != null && isFinite(c.val) && c.prev != null && isFinite(c.prev)) ? c.val - c.prev : null
                 const good = delta == null || delta === 0 ? null : (delta > 0) === c.goodUp
                 return (
                   <div
@@ -2164,7 +2184,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                     style={idx > 0 ? { borderLeft: '1px solid var(--border-hairline)' } : undefined}
                   >
                     <div className="text-[11px] sm:text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{c.label}</div>
-                    <div className="text-xs sm:text-base font-semibold font-mono tabular-nums break-words mt-0.5" style={{ color: 'var(--text-primary)' }}>{formatCurrency(c.val)}</div>
+                    <div className="text-xs sm:text-base font-semibold font-mono tabular-nums break-words mt-0.5" style={{ color: 'var(--text-primary)' }}>{livePending ? t('calculando…', 'calculating…') : (c.val != null && isFinite(c.val) ? formatCurrency(c.val) : '—')}</div>
                     <div className="text-[10px] sm:text-xs font-mono tabular-nums break-words mt-0.5" style={{ color: good == null ? 'var(--text-muted)' : good ? 'var(--accent-green)' : 'var(--text-negative)' }}>
                       {delta == null ? t('sin mes anterior', 'no prior month') : `${delta > 0 ? '+' : delta < 0 ? '-' : ''}${formatCurrency(Math.abs(delta))} ${t('vs mes anterior', 'vs last month')}`}
                     </div>
@@ -2215,6 +2235,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                   <th scope="col" key={mk} data-current-col={isCurrent ? '1' : undefined} className="text-right py-2.5 px-2 font-semibold text-xs w-32 sticky top-0 z-10" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--text-primary)', borderTop: '2px solid var(--accent-brand)', borderBottom: '1px solid var(--border-hairline)' } : { backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-hairline)' }}>
                     {getColumnLabel(mk, lang, viewMode)}
                     {isCurrent && <div className="text-xs font-normal" style={{ color: 'var(--accent-brand-text)' }}>{t('actual', 'current')}</div>}
+                    {isCurrent && valuesPending && <div className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>{t('calculando…', 'calculating…')}</div>}
                   </th>
                 )
               })}
@@ -2253,6 +2274,9 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                   {showOriginal && <td className="text-center py-3 px-1 text-xs" style={{ color: 'var(--text-muted)' }}>{baseCurrency || 'USD'}</td>}
                   {months.map(mk => {
                     const isCurrent = mk === currentMonthKey
+                    if (isCurrent && valuesPending) {
+                      return <td key={mk} data-pending-live="1" className="text-right py-2 px-2 text-xs tabular-nums font-mono" style={{ backgroundColor: CURRENT_COL_BG, color: 'var(--text-muted)' }} aria-label={t('calculando…', 'calculating…')}>…</td>
+                    }
                     if (isCurrent) {
                       return <td key={mk} className="text-right py-3 px-2 font-bold tabular-nums font-mono text-sm" style={{ backgroundColor: CURRENT_COL_BG, color: 'var(--text-primary)' }}>{formatCurrency(cat.total)}</td>
                     }
@@ -2354,6 +2378,9 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                           {months.map(mk => {
                             const isCurrent = mk === currentMonthKey
                             const displayVal = showOriginal && instOrigTotal != null ? instOrigTotal : inst.total
+                            if (isCurrent && valuesPending) {
+                              return <td key={mk} data-pending-live="1" className="text-right py-2 px-2 text-xs tabular-nums font-mono" style={{ backgroundColor: CURRENT_COL_BG, color: 'var(--text-muted)' }} aria-label={t('calculando…', 'calculating…')}>…</td>
+                            }
                             if (isCurrent) {
                               return <td key={mk} className="text-right py-2 px-2 font-medium tabular-nums font-mono text-sm" style={{ backgroundColor: CURRENT_COL_BG, color: 'var(--text-secondary)' }}>{formatSigned(displayVal)}</td>
                             }
@@ -2498,6 +2525,9 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                                     ) : '-'}
                                   </td>
                                 )
+                              }
+                              if (valuesPending) {
+                                return <td key={mk} data-pending-live="1" className="text-right py-2 px-2 text-xs tabular-nums font-mono" style={{ backgroundColor: CURRENT_COL_BG, color: 'var(--text-muted)' }} aria-label={t('calculando…', 'calculating…')}>…</td>
                               }
                               return (
                                 <td key={mk} className="text-right py-1 px-1" style={{ backgroundColor: isEditing ? EDITING_CELL_BG : CURRENT_COL_BG }}>
@@ -2742,7 +2772,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                       const isCurrent = mk === currentMonthKey
                       return (
                         <td key={mk} className="text-right py-1.5 px-2 text-xs tabular-nums font-mono" style={isCurrent ? { backgroundColor: CURRENT_COL_BG } : undefined}>
-                          {isCurrent ? `${displayVal < 0 ? '-' : ''}${formatNum(displayVal)}` : ''}
+                          {isCurrent && valuesPending ? '…' : (isCurrent ? `${displayVal < 0 ? '-' : ''}${formatNum(displayVal)}` : '')}
                         </td>
                       )
                     })}
@@ -2772,7 +2802,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 const val = isCurrent ? totalAssets : monthlyAssetTotals[mk]
                 return (
                   <td key={mk} className="text-right py-2 px-2 font-semibold tabular-nums font-mono text-sm" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--text-primary)' } : { color: val != null ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
-                    {val != null ? formatCurrency(val) : '-'}
+                    {isCurrent && valuesPending ? '…' : (val != null ? formatCurrency(val) : '-')}
                   </td>
                 )
               })}
@@ -2789,7 +2819,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 const val = isCurrent ? totalDebt : monthlyDebtTotals[mk]
                 return (
                   <td key={mk} className="text-right py-2 px-2 font-semibold tabular-nums font-mono text-sm" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--text-negative)' } : { color: val != null ? 'var(--text-negative)' : 'var(--text-muted)' }}>
-                    {val != null ? formatCurrency(val ? -val : 0) : '-'}
+                    {isCurrent && valuesPending ? '…' : (val != null ? formatCurrency(val ? -val : 0) : '-')}
                   </td>
                 )
               })}
@@ -2811,7 +2841,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 return (
                   <td key={mk} className="text-right py-3.5 px-2 font-bold tabular-nums font-mono text-base" style={isCurrent ? { backgroundColor: CURRENT_COL_BG, color: 'var(--text-primary)' } : { color: val ? 'var(--text-secondary)' : 'var(--text-muted)' }}
                     title={isFallback ? t('Valor total del snapshot (sin desglose por categoría para este mes)', 'Snapshot total (no per-category breakdown for this month)') : undefined}>
-                    {val ? formatCurrency(val) : '-'}{isFallback ? <span style={{ color: 'var(--text-muted)' }}>*</span> : null}
+                    {isCurrent && valuesPending ? '…' : <>{val ? formatCurrency(val) : '-'}{isFallback ? <span style={{ color: 'var(--text-muted)' }}>*</span> : null}</>}
                   </td>
                 )
               })}
@@ -2832,11 +2862,11 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                   const ret = val && prevVal && prevVal > 0 ? ((val - prevVal) / prevVal) * 100 : null
                   return (
                     <td key={mk} className="text-right py-2 px-2 text-sm tabular-nums font-mono" style={isCurrent ? { backgroundColor: CURRENT_COL_BG } : undefined}>
-                      {ret != null ? (
+                      {isCurrent && valuesPending ? '…' : (ret != null ? (
                         <span className="font-semibold" style={{ color: ret >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
                           {ret >= 0 ? '+' : ''}{ret.toFixed(1)}%
                         </span>
-                      ) : ''}
+                      ) : '')}
                     </td>
                   )
                 })}
@@ -2853,11 +2883,11 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                   const isCurrent = mk === currentMonthKey
                   return (
                     <td key={mk} className="text-right py-2 px-2 text-sm tabular-nums font-mono" style={isCurrent ? { backgroundColor: CURRENT_COL_BG } : undefined}>
-                      {isCurrent ? (
+                      {isCurrent && valuesPending ? '…' : (isCurrent ? (
                         <span className="font-semibold" style={{ color: returnYTD >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
                           {returnYTD >= 0 ? '+' : ''}{returnYTD.toFixed(2)}%
                         </span>
-                      ) : ''}
+                      ) : '')}
                     </td>
                   )
                 })}
@@ -2881,11 +2911,11 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                   const growth = val && janTotal > 0 ? ((val - janTotal) / janTotal) * 100 : null
                   return (
                     <td key={mk} className="text-right py-2 px-3 text-sm tabular-nums font-mono" style={isCurrent ? { backgroundColor: CURRENT_COL_BG } : undefined}>
-                      {growth != null ? (
+                      {isCurrent && valuesPending ? '…' : (growth != null ? (
                         <span className="font-semibold" style={{ color: growth >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
                           {growth >= 0 ? '+' : ''}{growth.toFixed(0)}%
                         </span>
-                      ) : ''}
+                      ) : '')}
                     </td>
                   )
                 })}

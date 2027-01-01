@@ -88,7 +88,7 @@ export default function SpreadsheetPage() {
     baseCurrency, saveItemSnapshots, loadItemSnapshots, lots, portfolios,
     addTransaction, updateTransaction, deleteTransaction, deleteTransactionWithReversal, updateTransactionWithReversal,
     addLot, closeLotsFIFO, executeContribution, dataLoading, loadError, settings, profile,
-    handleRefresh, pricesLoading, ratesLoading,
+    handleRefresh, pricesLoading, ratesLoading, ytdResolved,
     sheetObservations, saveSheetObservations,
   } = useDashboardData({ user, lang, activePortfolio: SHEET_SCOPE })
 
@@ -435,6 +435,7 @@ export default function SpreadsheetPage() {
             lots={lots}
             transactions={transactions}
             onRegisterRecalculate={registerRecalculate}
+            valuesPending={!!(pricesLoading || ratesLoading || ytdResolved === false)}
           />
         </div>
       ) : view === 'debts' ? (
