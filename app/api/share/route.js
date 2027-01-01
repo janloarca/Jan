@@ -375,6 +375,7 @@ export async function GET(request) {
         clientLabel: tokenData.label || null,
         advisor: ctx.advisor,
         ledgerAccounts: ctx.ledgerAccounts,
+        closedYearSnapshots: ctx.snapshots,
       })
       return new NextResponse(buffer, {
         headers: {
@@ -401,6 +402,7 @@ export async function GET(request) {
       period: 'ytd',
       topN: 12,
       ledgerAccounts: ctx.ledgerAccounts,
+      closedYearSnapshots: ctx.snapshots,
     })
 
     const payload = buildSharePayload(report, {

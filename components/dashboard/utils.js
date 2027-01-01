@@ -1,3 +1,4 @@
+import { calendarToday } from '@/lib/calendarClock'
 import { currentPeriod } from '@/lib/friendsPeriod'
 const CURRENCY_SYMBOLS = {
   USD: '$', EUR: '€', GBP: '£', MXN: '$', GTQ: 'Q', COP: '$',
@@ -1346,11 +1347,8 @@ export function getSectorFromItem(item) {
 // Ver lib/assetLogic/corporateBondWithEntryFee.js: PREGUNTAR antes de cambiar.
 export function computeDayChange({ items, transactions, netWorth, convert, baseCurrency = 'USD', today }) {
   if (!(netWorth > 0)) return null
-  const todayKey = today || (() => {
-    const d = new Date()
-    const p = (n) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-  })()
+  // Día LOCAL del usuario (lib/calendarClock.js), no UTC.
+  const todayKey = today || calendarToday()
 
   let marketMove = 0
   let priced = 0
@@ -1358,6 +1356,11 @@ export function computeDayChange({ items, transactions, netWorth, convert, baseC
     if (it.isDebt || isExcludedFromNetWorth(it)) return
     if (it.change1d == null || !isFinite(it.change1d)) return
     priced += 1
+    // Una acción mide la ÚLTIMA sesión completada. Si esa sesión es anterior
+    // al día local de hoy (1 de enero, feriado, fin de semana), su movimiento
+    // ya está en el cierre anterior y no es de HOY: cuenta como 0.
+    const asOf = it._change1dAsOf ? String(it._change1dAsOf).slice(0, 10) : null
+    if (it._change1dWindow !== 'rolling24h' && asOf && todayKey && asOf < todayKey) return
     marketMove += getItemValue(it) * (it.change1d / 100)
   })
 

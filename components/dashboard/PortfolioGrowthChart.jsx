@@ -2306,9 +2306,22 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     // al centavo. Si el arranque es mucho más chico, el punto es el saldo
     // ANTERIOR al depósito y hay que netearlo.
     const startDayDepositAlreadyIn = (tx) => firstVal + 0.01 >= baseOf(tx) * 0.5
+    // Arranque extendido hacia atrás: una institución que abrió después del
+    // inicio del período (Bam, 31 ago) recibe un primer punto en el inicio
+    // (1 ene) con el valor de su primer dato real. Ese valor plano YA incluye
+    // el depósito de apertura y todo lo anterior a ese primer dato, así que
+    // restarlo otra vez ponía el $ en negativo junto a un % positivo.
+    const dayOf = (ts) => new Date(ts).toISOString().slice(0, 10)
+    const firstReal = measuredData.find((p) => p && dayOf(p.ts) > startDay)
+    const flatLeadIn = !!firstReal && Math.abs(Number(firstReal.value) - firstVal) < 0.005
+    const flatLeadInEndDay = flatLeadIn ? dayOf(firstReal.ts) : null
     return candidates.filter((tx) => {
       const ts = new Date(tx.date).getTime()
-      if (ts > startTs) return true
+      if (ts > startTs) {
+        const d = String(tx.date).slice(0, 10)
+        if (flatLeadInEndDay && d <= flatLeadInEndDay) return false
+        return true
+      }
       const day = String(tx.date).slice(0, 10)
       if (day !== startDay) return false
       if ((tx.type || '').toUpperCase() !== 'DEPOSIT') return false

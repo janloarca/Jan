@@ -6,6 +6,7 @@ import { InfoTip } from '../ui/Tooltip'
 import ExchangeRatesCard from './ExchangeRatesCard'
 import { buildReportSeries } from '@/lib/reportData'
 import { computeInvestedByYear } from '@/lib/investedByYear'
+import { closedYearYtdDetail } from '@/lib/closedYearYtd'
 
 // Historia de capital, año por año: cuánto dinero EXTERNO se metió cada año
 // (depósitos menos retiros, comisiones de entrada descontadas, sin ganancias
@@ -30,7 +31,7 @@ import { computeInvestedByYear } from '@/lib/investedByYear'
 //    hoy, exacto por construcción. Antes el total imprimía "-" y tiraba a la
 //    basura tanto la suma de los años medidos como el residuo, que es un
 //    número real y calculable.
-export default function InvestedByYearCard({ transactions, items, snapshots, netWorth, totalAssets = null, returnYTD, ytdChange, ytdStartValue, convert, baseCurrency = 'USD', lang = 'es', fxItems = null, rates, ratesUpdate, ratesStale, ratesLoading, embedded = false }) {
+export default function InvestedByYearCard({ transactions, items, snapshots, netWorth, totalAssets = null, returnYTD, ytdChange, ytdStartValue, convert, baseCurrency = 'USD', lang = 'es', fxItems = null, rates, ratesUpdate, ratesStale, ratesLoading, embedded = false, closedYearSnapshots = null, accountCalibrations = [], settings = null, closedYearItems = null }) {
   // FASE LV: la identidad del pie cierra contra los ACTIVOS (el universo del
   // rendimiento, FASE LU); sin el prop, netWorth: en un portafolio sin deuda
   // son el mismo número y nada cambia.
@@ -40,8 +41,11 @@ export default function InvestedByYearCard({ transactions, items, snapshots, net
 
   const data = useMemo(() => {
     const series = buildReportSeries(snapshots, { convert, baseCurrency })
-    return computeInvestedByYear({ transactions, items, series, convert, baseCurrency, returnYTD, ytdChange, ytdStartValue, netWorth, totalAssets })
-  }, [transactions, items, snapshots, convert, baseCurrency, returnYTD, ytdChange, ytdStartValue, netWorth, totalAssets])
+    const closedYearDetail = closedYearSnapshots
+      ? (year) => closedYearYtdDetail({ year, snapshots: closedYearSnapshots, accountCalibrations, items: closedYearItems || items, transactions, settings, convert, baseCurrency })
+      : null
+    return computeInvestedByYear({ transactions, items, series, convert, baseCurrency, returnYTD, ytdChange, ytdStartValue, netWorth, totalAssets, closedYearDetail })
+  }, [transactions, items, snapshots, convert, baseCurrency, returnYTD, ytdChange, ytdStartValue, netWorth, totalAssets, closedYearSnapshots, closedYearItems, accountCalibrations, settings])
 
   const fx = fxItems && (
     <ExchangeRatesCard embedded={data.hasData} items={fxItems} rates={rates} baseCurrency={baseCurrency}

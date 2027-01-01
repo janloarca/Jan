@@ -1163,7 +1163,7 @@ export default function DashboardPage() {
         // allá, un portafolio seleccionado producía dos reportes distintos
         // del mismo botón, y este mezclaba ítems del todo con un YTD del
         // subconjunto.
-        items: portfolioItems, snapshots: augmentedSnapshots, transactions: viewTransactions,
+        items: portfolioItems, snapshots: augmentedSnapshots, transactions: viewTransactions, closedYearSnapshots: snapshots, settings,
         netWorth, totalAssets, lang,
         returnYTD, ytdChange, returnSinceStart, sinceStartDate, ytdBreakdown, ytdBreakdownReason,
         annualDividends, estimatedAnnualIncome,
@@ -1829,7 +1829,7 @@ export default function DashboardPage() {
                       </CardBoundary>
                     ) },
                     { key: 'invested', label: lang === 'es' ? 'Por año' : 'By year', node: (
-                      <CardBoundary id="INV-01" className="min-w-0"><InvestedByYearCard embedded transactions={ledgerAwareTransactions} items={items} snapshots={augmentedSnapshots} netWorth={netWorth} totalAssets={totalAssets} returnYTD={returnYTD} ytdChange={ytdChange} ytdStartValue={ytdStartValue} convert={convert} baseCurrency={baseCurrency} lang={lang} fxItems={showFx ? portfolioItems : null} rates={rates} ratesUpdate={ratesUpdate} ratesStale={ratesStale} ratesLoading={ratesLoading} /></CardBoundary>
+                      <CardBoundary id="INV-01" className="min-w-0"><InvestedByYearCard embedded transactions={ledgerAwareTransactions} items={items} snapshots={augmentedSnapshots} closedYearSnapshots={snapshots} closedYearItems={portfolioItems || enrichedItems} accountCalibrations={accountCalibrations} settings={settings} netWorth={netWorth} totalAssets={totalAssets} returnYTD={returnYTD} ytdChange={ytdChange} ytdStartValue={ytdStartValue} convert={convert} baseCurrency={baseCurrency} lang={lang} fxItems={showFx ? portfolioItems : null} rates={rates} ratesUpdate={ratesUpdate} ratesStale={ratesStale} ratesLoading={ratesLoading} /></CardBoundary>
                     ) },
                   ]}
                 />
@@ -2350,7 +2350,7 @@ export default function DashboardPage() {
       <ModalMount closing={modalClosing}>
       {modalShown === 'print' && (
         <PrintSummary items={portfolioItems} netWorth={netWorth} totalAssets={totalAssets}
-          snapshots={augmentedSnapshots} transactions={viewTransactions}
+          snapshots={augmentedSnapshots} transactions={viewTransactions} closedYearSnapshots={snapshots} settings={settings}
           returnYTD={returnYTD} ytdChange={ytdChange}
           returnSinceStart={returnSinceStart} sinceStartDate={sinceStartDate}
           ytdBreakdown={ytdBreakdown} ytdBreakdownReason={ytdBreakdownReason}
