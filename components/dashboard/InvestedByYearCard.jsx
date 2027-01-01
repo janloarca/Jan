@@ -79,8 +79,8 @@ export default function InvestedByYearCard({ transactions, items, snapshots, net
           {!embedded && t('INVERTIDO POR AÑO', 'INVESTED BY YEAR')}
         </h3>
         <InfoTip text={t(
-          'Invertido = depósitos menos retiros de ese año en todas tus cuentas, descontando comisiones de entrada. Sin ganancias ni intereses, y el dinero movido entre tus propias cuentas no cuenta. Ganado = lo que rindieron las inversiones ese año, neto de tus aportes (método Dietz, el mismo del YTD). El % es el RENDIMIENTO del año: se mide contra el valor con el que arrancaste ese año, no contra lo que invertiste en él. Un "-" en Ganado significa que el archivo no tiene datos de valor suficientes de ese año para medirlo; un año con "-" en las dos columnas es un año del que el archivo no tiene nada, y aparece igual para que la lista no salte años. La fila "Sin repartir por año" es lo que falta para llegar a tus activos de hoy: casi todo es la ganancia de esos años. Toca un año para ver su valor de arranque y el detalle.',
-          'Invested = that year\'s deposits minus withdrawals across all your accounts, entry fees discounted. No gains or interest, and money moved between your own accounts does not count. Earned = what your investments returned that year, net of your contributions (Dietz method, same as the YTD). The % is the year\'s RETURN: measured against the value you started that year with, not against what you invested during it. A "-" under Earned means the archive lacks enough value data from that year to measure it; a year with "-" in both columns is one the archive has nothing for, listed anyway so the years never skip. The "Not attributed to a year" row is what is left to reach today\'s assets: almost all of it is the gain of those years. Tap a year to see its starting value and the detail.'
+          'Invertido = depósitos menos retiros de ese año en todas tus cuentas, descontando comisiones de entrada. Sin ganancias ni intereses, y el dinero movido entre tus propias cuentas no cuenta. Ganado = lo que rindieron las inversiones ese año, neto de tus aportes (método Dietz, el mismo del YTD). El % es el RENDIMIENTO del año ponderado por el tiempo (TWR), el mismo de la Hoja, no la ganancia dividida entre lo que invertiste en ese año. Un "-" en Ganado significa que el archivo no tiene datos de valor suficientes de ese año para medirlo; un año con "-" en las dos columnas es un año del que el archivo no tiene nada, y aparece igual para que la lista no salte años. La fila "Sin repartir por año" es lo que falta para llegar a tus activos de hoy: casi todo es la ganancia de esos años. Toca un año para ver su valor de arranque y el detalle.',
+          'Invested = that year\'s deposits minus withdrawals across all your accounts, entry fees discounted. No gains or interest, and money moved between your own accounts does not count. Earned = what your investments returned that year, net of your contributions (Dietz method, same as the YTD). The % is the year\'s time-weighted RETURN (TWR), the same as in the spreadsheet, not the gain divided by what you invested during that year. A "-" under Earned means the archive lacks enough value data from that year to measure it; a year with "-" in both columns is one the archive has nothing for, listed anyway so the years never skip. The "Not attributed to a year" row is what is left to reach today\'s assets: almost all of it is the gain of those years. Tap a year to see its starting value and the detail.'
         )} />
       </div>
 
@@ -179,17 +179,12 @@ export default function InvestedByYearCard({ transactions, items, snapshots, net
                   <span className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>{t('Invertido neto', 'Net invested')}</span>
                   <span className="text-xs font-mono tabular-nums font-semibold" style={{ color: 'var(--text-primary)' }}>{fmt(r.invested)}</span>
                 </div>
-                {/* La frase que cierra la pregunta: el % es un rendimiento y se
-                    midió contra el arranque de arriba, no contra el invertido
-                    neto de esta misma caja. */}
-                {r.gainPct != null && r.startValue != null && (
+                {/* La frase que cierra la pregunta: todos los años usan TWR. */}
+                {r.gainPct != null && (
                   <p className="text-[10px] pt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                    {r.anchorStartValue != null ? t(
-                      `Rendimiento ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: rendimiento ponderado por el tiempo (TWR), el mismo de la Hoja, medido desde ${fmt(r.anchorStartValue)}.`,
-                      `Return ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: time-weighted return (TWR), the same as in the spreadsheet, measured from ${fmt(r.anchorStartValue)}.`
-                    ) : t(
-                      `Rendimiento ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: medido sobre los ${fmt(r.startValue)} del inicio más tus aportes ponderados por el tiempo que estuvieron invertidos, no sobre el invertido de este año.`,
-                      `Return ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: measured against the ${fmt(r.startValue)} you started with plus your contributions weighted by how long they were invested, not against this year's invested amount.`
+                    {t(
+                      `Rendimiento ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: rendimiento ponderado por el tiempo (TWR), el mismo de la Hoja. Los depósitos y retiros no cuentan como rendimiento.`,
+                      `Return ${r.gainPct >= 0 ? '+' : ''}${r.gainPct.toFixed(2)}%: time-weighted return (TWR), the same as in the spreadsheet. Deposits and withdrawals do not count as return.`
                     )}
                   </p>
                 )}
