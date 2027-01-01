@@ -255,6 +255,9 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   const tipRef = useRef(null)
   const [tipBox, setTipBox] = useState({ w: 0, h: 0, boxW: 0, boxH: 0 })
   const [dataPoints, setDataPoints] = useState([])
+  // Cuenta y período de los `dataPoints` que hay ahora. Si no coinciden con la
+  // vista elegida, esos puntos son de la serie anterior y no se dibujan.
+  const [historyKey, setHistoryKey] = useState(null)
   // Institución a la que pertenecen `dataPoints`. Al cambiar de cuenta el
   // fetch anterior no sirve de forma: un nivel de otro portafolio, aunque
   // después se calibre, le prestaría su pendiente.
@@ -579,7 +582,10 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     // window would flash on screen until the real intraday response lands.
     // La cuenta conciliada no dibuja esos puntos: los usa de forma, y
     // borrarlos dejaría el tramo reciente sin pendiente hasta que vuelva el fetch.
-    if (period === 'DAY' && !reconciledInst) setDataPoints([])
+    if (period === 'DAY' && !reconciledInst) {
+      setDataPoints([])
+      setHistoryKey(null)
+    }
     try {
       // Assets only — the API has no isDebt notion and would sum a debt as a
       // POSITIVE holding. FASE LU: la deuda ya ni siquiera llega acá (sale del
@@ -797,6 +803,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           } catch (e) { /* se queda la forma de siempre */ }
         }
         setDataPoints(pts)
+        setHistoryKey(`${shownInst}|${period}`)
         if (reconciledInst) setShapeFor(shownInst)
         setApiTransactional(!!data.transactional)
         setStaticTotal(data.staticTotal != null
@@ -1320,7 +1327,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       if (drop.size > 0) snapSource = snapSource.filter((_, idx) => !drop.has(idx))
     }
 
-    const apiPts = dataPoints.length >= 2
+    const historyMatches = historyKey === `${shownInst}|${period}`
+    const apiPts = historyMatches && dataPoints.length >= 2
       ? dataPoints.map((dp) => ({ ts: dp.ts, date: new Date(dp.ts), value: dp.total }))
       : []
     const snapPts = snapSource.length >= 2 ? [...snapSource] : []
@@ -1387,7 +1395,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       // El recorte de AÑO tira lo anterior al 1 de enero. Con 0 o 1 punto
       // de historia, salir aquí impedía volver a poner el cierre del 31 dic
       // y la tarjeta decía "Agrega activos" el 1 y el 2 de enero.
-      const oneApi = dataPoints.length === 1
+      const oneApi = historyMatches && dataPoints.length === 1
         ? [{ ts: dataPoints[0].ts, date: new Date(dataPoints[0].ts), value: dataPoints[0].total }]
         : []
       pts = snapSource.length ? [...snapSource] : oneApi
@@ -1622,7 +1630,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       if (real.length >= 2) return real
     }
     return pts
-  }, [dataPoints, snapshotData, currentTotal, period, staticPoints, earliestStaticAcqTs, shownInst, manualAddedTs, snapshots, items, scopedItems, convert, baseCurrency, shownMode, isPerf, firstRealTs, apiTransactional, reconstructionIsExact, ytdStartTs, ytdStartValue, ledgerMode, ledgerAccount])
+  }, [dataPoints, historyKey, snapshotData, currentTotal, period, staticPoints, earliestStaticAcqTs, shownInst, manualAddedTs, snapshots, items, scopedItems, convert, baseCurrency, shownMode, isPerf, firstRealTs, apiTransactional, reconstructionIsExact, ytdStartTs, ytdStartValue, ledgerMode, ledgerAccount])
 
   // FASE RY. En la vista Valor la ventana MEDIDA arranca en el primer dato
   // real (valueRebasedFrom, abajo), pero la gráfica dibujaba también el tramo
@@ -2265,7 +2273,31 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   // The actual math lives in computeWindowGrowth (utils.js), pinned by a test
   // that recalculates the XOCHI+VITALI regression case above with the real
   // function.
-  const windowGrowth = computeWindowGrowth({ firstVal, lastVal, investedBase, entryFeesInScope, weightedNewCapital: contributionLine ? contributionLine.weightedNewCapital : null })
+  // El $ y el % miden la misma ventana y los mismos flujos. Un depósito
+  // fechado el día del arranque ya está dentro del primer punto: restarlo
+  // otra vez (el TWR lo fecha a mediodía, después de la medianoche del
+  // punto) fabricaba un −50% mientras el $ mostraba el salto crudo.
+  const windowFlows = (() => {
+    const startTs = measuredData.length > 0 ? measuredData[0].ts : null
+    if (startTs == null) return []
+    const source = chartFlowsForHeaderYtd(scopedTransactions || [], transactions, items, {
+      shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
+    })
+    return (source || []).filter((tx) => {
+      const ty = (tx.type || '').toUpperCase()
+      if (ty !== 'DEPOSIT' && ty !== 'WITHDRAWAL') return false
+      if (tx._source === 'manual_loan_proceeds') return false
+      const ts = new Date(tx.date).getTime()
+      return Number.isFinite(ts) && ts > startTs
+    })
+  })()
+  const netFlowsAfterStart = windowFlows.reduce((sum, tx) => {
+    const raw = Number(tx.totalAmount ?? tx.amount ?? 0) || 0
+    const amt = convert ? convert(raw, tx.currency || 'USD', baseCurrency || 'USD') : raw
+    return sum + ((tx.type || '').toUpperCase() === 'WITHDRAWAL' ? -amt : amt)
+  }, 0)
+  const headerInvestedBase = windowFlows.length > 0 ? firstVal + netFlowsAfterStart : investedBase
+  const windowGrowth = computeWindowGrowth({ firstVal, lastVal, investedBase: headerInvestedBase, entryFeesInScope, weightedNewCapital: contributionLine ? contributionLine.weightedNewCapital : null })
   // Punto 1 de la auditoria del 30 oct: en DAY de la vista "Todas" la tarjeta
   // HOY (computeDayChange) y este encabezado median dos cosas distintas
   // (cambio de cotizacion por posicion contra la diferencia entre dos puntos
@@ -2292,8 +2324,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       : shownInst === 'ALL' && period === 'MTD' && returnMTD != null && isFinite(returnMTD)
       ? returnMTD
       : computeSeriesTWR({
-          series: chartData,
-          transactions: returnTransactions,
+          series: measuredData,
+          transactions: windowFlows,
           items: scopedItems,
           convert,
           baseCurrency,
@@ -2307,7 +2339,14 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     : ledgerTwr
     ? ledgerTwr.pct
     : (seriesTwr != null && isFinite(seriesTwr) ? seriesTwr : windowGrowth.growthPct)
-  const displayAbs = useCardDay ? dayChange.abs : windowGrowth.displayAbs
+  const rawDisplayAbs = useCardDay ? dayChange.abs : windowGrowth.displayAbs
+  const displayAbs = Number.isFinite(rawDisplayAbs) && Math.abs(rawDisplayAbs) < 0.005 ? 0 : rawDisplayAbs
+  const rawGrowthPct = growthPct
+  const shownGrowthPct = rawGrowthPct != null && Number.isFinite(rawGrowthPct) && Math.abs(rawGrowthPct) < 0.005 ? 0 : rawGrowthPct
+  const yearJustStarted = period === 'YTD' && chartData.length >= 2
+    && (chartData[chartData.length - 1].ts - chartData[0].ts) < 2 * 86400000
+    && displayAbs === 0
+    && (shownGrowthPct == null || shownGrowthPct === 0)
   const { newCapitalPrincipal } = windowGrowth
   const lastReturn = activeReturnData.length > 0 ? activeReturnData[activeReturnData.length - 1] : 0
   // Annualized (CAGR) companion for multi-year spans — "+180% ALL" over 6 years is
@@ -2422,7 +2461,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     ))
   }, [hoverIdx, hd?.value, chartWidth, chartHeight, shownMode])
 
-  if (loading && chartData.length < 2) {
+  const seriesPending = !ledgerMode && historyKey !== `${shownInst}|${period}`
+  if ((loading || seriesPending) && chartData.length < 2) {
     return (
       <div className="card p-4 sm:p-5">
         <div className="flex items-center justify-center min-h-[260px]">
@@ -2624,7 +2664,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
               {displayAbs >= 0 ? '+' : ''}{formatCurrency(displayAbs)}
               {ledgerTailPending
                 ? ` (${t('calculando…', 'calculating…')})`
-                : growthPct != null && ` (${growthPct >= 0 ? '+' : ''}${growthPct.toFixed(2)}%)`}
+                : shownGrowthPct != null && ` (${shownGrowthPct >= 0 ? '+' : ''}${shownGrowthPct.toFixed(2)}%)`}
             </span>
             {/* Never claim "this year" when the measured window starts at the first
                 real data point instead of January. */}
@@ -2660,10 +2700,12 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                 Ahora el rótulo dice qué se descontó, y solo aparece cuando de
                 verdad se descontó algo (sin aportes en la ventana no hay nada que
                 aclarar). Cero contacto con el número: la fórmula no se tocó. */}
-            {cagrPct != null && (
-              <span className="text-xs text-slate-500 ml-1.5 font-mono tabular-nums">≈ {cagrPct >= 0 ? '+' : ''}{cagrPct.toFixed(1)}%/{t('año', 'yr')}</span>
-            )}
           </div>
+          {yearJustStarted && (
+            <p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>
+              {t('El año acaba de empezar', 'The year just started')}
+            </p>
+          )}
         </div>
       ) : (
         <div className="mb-3">
@@ -2680,11 +2722,6 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
                 : t('Retorno ponderado por tiempo: cadena el retorno de cada sub-período, la misma metodología que usa tu broker', 'Time-weighted return: chains each sub-period\'s return, the same methodology your broker uses')}>
               {shownMode === 'performance-mwr' ? 'MWR' : 'TWR'}
             </span>
-            {annualizedReturn != null && hoverIdx == null && (
-              <span className="text-xs font-sans font-normal text-slate-500 font-mono tabular-nums">
-                ≈ {annualizedReturn >= 0 ? '+' : ''}{annualizedReturn.toFixed(1)}%/{t('año', 'yr')}
-              </span>
-            )}
           </p>
           <div className="flex items-center gap-3 mt-0.5">
             <span className="text-sm text-slate-400">
@@ -3044,9 +3081,14 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
             )}
 
             {/* X-axis labels */}
-            {resolvedXLabels.map((xl, i) => (
-              <text key={i} x={xl.x} y={chartHeight - 8} textAnchor="middle" fill="var(--text-muted)" fontSize="10" className="font-mono">{xl.label}</text>
-            ))}
+            {!yearJustStarted && resolvedXLabels.map((xl, i) => {
+              const first = i === 0
+              const last = i === resolvedXLabels.length - 1
+              const x = first ? Math.max(xl.x, pad.left) : last ? Math.min(xl.x, width - pad.right) : xl.x
+              return (
+                <text key={i} x={x} y={chartHeight - 8} textAnchor={first ? 'start' : last ? 'end' : 'middle'} fill="var(--text-muted)" fontSize="10" className="font-mono">{xl.label}</text>
+              )
+            })}
 
             {/* Hover crosshair */}
             {hp && (
