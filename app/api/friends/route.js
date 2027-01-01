@@ -10,7 +10,8 @@ import { sanitizeDayAsOf, boundedPct, publicMovers, sanitizeOob } from '@/lib/fr
 import { statsForScope, groupStandings, assignRanks } from '@/lib/friendsGroups'
 import { purgeUserFromGroupHistory, deleteGroupHistory } from '@/lib/friendsHistoryStore'
 import { brokerVerification } from '@/lib/friendsVerified'
-import { currentPeriod, profilePeriod, sameYear, sameMonth, isPreviousPeriodClaim } from '@/lib/friendsPeriod'
+import { currentPeriod, profilePeriod, profileTimeZone, isCurrentForRanking, isPreviousPeriodClaim, claimTimeZone } from '@/lib/friendsPeriod'
+import { resolveTimeZone } from '@/lib/calendarClock'
 
 // Social layer: friend groups + a YTD-return leaderboard. Like shareTokens, the
 // data lives in TOP-LEVEL collections that firestore.rules leaves default-deny,
@@ -111,12 +112,21 @@ const fsTimed = (promise, op) => withFirestoreTimeout(promise, FS_TIMEOUT_MS, `a
 // (hasta 90 s los grupos, 8 min el global). Al servirlas se vuelven a
 // descartar las filas cuyo período ya pasó, sin lecturas extra: cada fila
 // lleva el período de su publicación.
-function maskGroupsForNow(groups, now = new Date()) {
+//
+// Cada fila se juzga con la zona de su dueño (`periodTz`, UTC para perfiles
+// anteriores a la medianoche local) y con la de quien mira (`viewerTz`, la que
+// manda el navegador en cada llamada): ver isCurrentForRanking.
+function rowPeriod(r) {
+  return r.periodYear != null && r.periodMonth != null ? { year: r.periodYear, month: r.periodMonth } : null
+}
+
+function maskGroupsForNow(groups, viewerTz = null, now = new Date()) {
   return (groups || []).map((g) => {
     const rows = (g.rows || []).map((r) => {
-      const period = r.periodYear != null && r.periodMonth != null ? { year: r.periodYear, month: r.periodMonth } : null
-      const dropYtd = !sameYear(period, now)
-      const dropMtd = !sameMonth(period, now)
+      const period = rowPeriod(r)
+      const opts = { now, ownerTimeZone: r.periodTz || 'UTC', viewerTimeZone: viewerTz }
+      const dropYtd = !isCurrentForRanking(period, { ...opts, metric: 'ytd' })
+      const dropMtd = !isCurrentForRanking(period, { ...opts, metric: 'mtd' })
       if (!dropYtd && !dropMtd) return r
       return {
         ...r,
@@ -131,9 +141,8 @@ function maskGroupsForNow(groups, now = new Date()) {
   })
 }
 
-function globalRowsForNow(cached, metric, now = new Date()) {
-  const fresh = metric === 'mtd' ? sameMonth : sameYear
-  const rows = cached.all.filter((r) => fresh(r.periodYear != null && r.periodMonth != null ? { year: r.periodYear, month: r.periodMonth } : null, now))
+function globalRowsForNow(cached, metric, viewerTz = null, now = new Date()) {
+  const rows = cached.all.filter((r) => isCurrentForRanking(rowPeriod(r), { metric, now, ownerTimeZone: r.periodTz || 'UTC', viewerTimeZone: viewerTz }))
   return rows.length === cached.all.length ? cached : { ...cached, all: rows }
 }
 
@@ -174,16 +183,18 @@ export async function POST(request) {
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
   const { action } = body || {}
   const reqMetric = body?.metric === 'mtd' ? 'mtd' : 'ytd'
+  // La zona del navegador que llama (null si no la manda o no es válida).
+  const viewerTz = resolveTimeZone(body?.timeZone)
   if (isQuotaCooldownActive()) {
     if (action === 'list') {
       const staleGroups = groupsCache.get(uid)
-      if (staleGroups) return NextResponse.json({ groups: maskGroupsForNow(staleGroups.groups), stale: true })
+      if (staleGroups) return NextResponse.json({ groups: maskGroupsForNow(staleGroups.groups, viewerTz), stale: true })
     }
     if (action === 'global') {
       const staleGlobal = globalCache.get(reqMetric)
       const mineMeta = staleGlobal?.byUid?.get(uid)
       if (staleGlobal && mineMeta) {
-        return NextResponse.json(buildGlobalResponse(globalRowsForNow(staleGlobal, reqMetric), uid, reqMetric, mineMeta, true))
+        return NextResponse.json(buildGlobalResponse(globalRowsForNow(staleGlobal, reqMetric, viewerTz), uid, reqMetric, mineMeta, true))
       }
     }
     return NextResponse.json({ error: 'Firestore quota exceeded', code: 8, retryable: true, quotaExceeded: true }, { status: 503 })
@@ -202,7 +213,11 @@ export async function POST(request) {
       if (isPreviousPeriodClaim(body)) {
         return NextResponse.json({ error: 'Stats belong to a previous period', code: 'stale_period' }, { status: 409 })
       }
-      const syncPeriod = currentPeriod()
+      // El período se fecha en la zona del navegador que calculó las cifras
+      // (medianoche local), y esa zona se guarda en el perfil para que los
+      // lectores sepan cuándo vence.
+      const syncTz = claimTimeZone(body)
+      const syncPeriod = currentPeriod(new Date(), syncTz)
       const ibkr = sanitizeStatBlock(body.stats?.ibkr)
 
       // La insignia se decide acá, con lo que el servidor SÍ es dueño de saber.
@@ -261,6 +276,7 @@ export async function POST(request) {
         updatedAt: new Date().toISOString(),
         periodYear: syncPeriod.year,
         periodMonth: syncPeriod.month,
+        periodTz: syncTz,
       }
       await fsTimed(profileRef.set(update, { merge: true }), 'sync:write')
       groupsCache.delete(uid)
@@ -273,7 +289,7 @@ export async function POST(request) {
     // ---- list: my groups + each group's leaderboard --------------------------
     if (action === 'list') {
       const cachedGroups = groupsCache.get(uid)
-      if (cachedGroups && Date.now() - cachedGroups.at < GROUPS_TTL_MS) return NextResponse.json({ groups: maskGroupsForNow(cachedGroups.groups) })
+      if (cachedGroups && Date.now() - cachedGroups.at < GROUPS_TTL_MS) return NextResponse.json({ groups: maskGroupsForNow(cachedGroups.groups, viewerTz) })
       const snap = await fsTimed(db.collection('friendGroups').where('memberUids', 'array-contains', uid).get(), 'list:groups')
       const groups = []
       for (const gd of snap.docs) {
@@ -293,7 +309,7 @@ export async function POST(request) {
         // es propio de ESTA pantalla y que el correo no necesita: el código de
         // invitación y si sos el dueño.
         const { memberCount, pendingCount, rows } = groupStandings({
-          group: { ...g, memberUids }, viewerUid: uid,
+          group: { ...g, memberUids }, viewerUid: uid, viewerTimeZone: viewerTz,
           profiles: profs.filter((p) => p.exists).map((p) => ({ uid: p.id, profile: p.data() })),
         })
         groups.push({
@@ -428,10 +444,13 @@ export async function POST(request) {
             verified: !!p.verified,
           })
           const period = profilePeriod(p)
-          const current = metric === 'mtd' ? sameMonth(period) : sameYear(period)
+          const ownerTz = profileTimeZone(p)
+          // La caché es compartida entre quienes miran: acá solo se descarta lo
+          // vencido para su DUEÑO; el filtro de quien mira va al servir.
+          const current = isCurrentForRanking(period, { metric, ownerTimeZone: ownerTz })
           const value = current ? (statsForScope(p, 'all')?.[metric] ?? null) : null
           if (value != null) {
-            rows.push({ uid: d.id, pseudonym: p.pseudonym || 'Anónimo', verified: !!p.verified, value, periodYear: period.year, periodMonth: period.month })
+            rows.push({ uid: d.id, pseudonym: p.pseudonym || 'Anónimo', verified: !!p.verified, value, periodYear: period.year, periodMonth: period.month, periodTz: ownerTz })
           }
         }
         rows.sort((a, b) => b.value - a.value)
@@ -450,7 +469,7 @@ export async function POST(request) {
           verified: mine.exists ? !!mine.data().verified : false,
         }
       }
-      return NextResponse.json(buildGlobalResponse(globalRowsForNow(cached, metric), uid, metric, mineMeta, false))
+      return NextResponse.json(buildGlobalResponse(globalRowsForNow(cached, metric, viewerTz), uid, metric, mineMeta, false))
     }
 
     // ---- disable: purge my public presence -----------------------------------
@@ -501,13 +520,13 @@ export async function POST(request) {
     if (retryable) {
       if (action === 'list') {
         const staleGroups = groupsCache.get(uid)
-        if (staleGroups) return NextResponse.json({ groups: maskGroupsForNow(staleGroups.groups), stale: true })
+        if (staleGroups) return NextResponse.json({ groups: maskGroupsForNow(staleGroups.groups, viewerTz), stale: true })
       }
       if (action === 'global') {
         const staleGlobal = globalCache.get(reqMetric)
         const mineMeta = staleGlobal?.byUid?.get(uid)
         if (staleGlobal && mineMeta) {
-          return NextResponse.json(buildGlobalResponse(globalRowsForNow(staleGlobal, reqMetric), uid, reqMetric, mineMeta, true))
+          return NextResponse.json(buildGlobalResponse(globalRowsForNow(staleGlobal, reqMetric, viewerTz), uid, reqMetric, mineMeta, true))
         }
       }
     }

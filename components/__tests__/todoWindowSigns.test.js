@@ -88,9 +88,17 @@ it('TODO del banco con depósito no puede decir +$500 y -50%', async () => {
   expect(axis[axis.length - 1].getAttribute('text-anchor')).toBe('end')
 })
 
-it('TODO de Todas que empieza el año anterior usa el mismo arranque para el $ y el %', async () => {
+// El ancla que pasa el tablero corresponde al año LOCAL del usuario.
+// En Guatemala, el 1 ene 00:40 UTC todavía es 31 dic 2026.
+it.each([
+  ['antes de la medianoche UTC', '2026-12-31T23:59:00.000Z'],
+  ['entre la medianoche UTC y la local', '2027-01-01T00:40:00.000Z'],
+  ['después de la medianoche local', '2027-01-01T06:40:00.000Z'],
+])('TODO de Todas que empieza el año anterior usa el mismo arranque para el $ y el % (%s)', async (_label, iso) => {
   jest.useFakeTimers({ advanceTimers: true })
-  jest.setSystemTime(new Date('2027-01-01T00:40:00.000Z'))
+  jest.setSystemTime(new Date(iso))
+  const previousClose = Date.UTC(new Date().getFullYear() - 1, 11, 31)
+
   mockHistory([
     { ts: Date.UTC(2026, 0, 5), total: 3500 },
     { ts: Date.UTC(2026, 6, 1), total: 4000 },
@@ -112,8 +120,8 @@ it('TODO de Todas que empieza el año anterior usa el mismo arranque para el $ y
         { id: 'd1', type: 'DEPOSIT', date: '2026-01-05', totalAmount: 500, currency: 'USD', symbol: 'CAJA', _linkedItemId: 'bank-1' },
         { id: 'd2', type: 'DEPOSIT', date: '2026-07-01', totalAmount: 500, currency: 'USD', symbol: 'CAJA', _linkedItemId: 'bank-1' },
       ]}
-      ytdStartTs={Date.UTC(2026, 11, 31)}
-      ytdStartValue={4370}
+      ytdStartTs={previousClose}
+      ytdStartValue={previousClose === Date.UTC(2026, 11, 31) ? 4370 : 3500}
     />,
   )
   await waitFor(() => expect(screen.queryByText('Loading data...')).toBeNull())

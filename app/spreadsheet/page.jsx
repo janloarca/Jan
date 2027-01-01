@@ -17,6 +17,7 @@ import Header from '@/components/dashboard/Header'
 import MobileNav from '@/components/dashboard/MobileNav'
 import { TEMPLATES } from '@/lib/spreadsheet/formulas'
 import { hasDemoData } from '@/lib/demoData'
+import { calendarMonthKey } from '@/lib/calendarClock'
 
 const SpreadsheetGrid = dynamic(() => import('@/components/spreadsheet/SpreadsheetGrid'), { ssr: false })
 const PortfolioSpreadsheet = dynamic(() => import('@/components/dashboard/PortfolioSpreadsheet'), { ssr: false })
@@ -486,7 +487,7 @@ export default function SpreadsheetPage() {
         <AssetInfoModal item={infoShown} items={portfolioItems || enrichedItems} transactions={transactions} lots={lots}
           convert={convert} baseCurrency={baseCurrency} lang={lang}
           observations={sheetObservations} onUpdateItem={updateItem}
-          currentMonthKey={new Date().toISOString().slice(0, 7)}
+          currentMonthKey={calendarMonthKey()}
           onClose={() => setInfoItem(null)}
           onEdit={(it) => { setInfoItem(null); handleOpenEditItem(it) }} />
       )}

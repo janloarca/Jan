@@ -32,6 +32,7 @@ import { planLedgerReconcile, ledgerInstitutionOptions, defaultLedgerInstitution
 import ChispudoLoader from '@/components/ui/ChispudoLoader'
 import { closeLabel } from '@/lib/closeLabel'
 import { pressable } from '@/lib/pressable'
+import { todayLocalISO } from '@/lib/localDate'
 
 // Default institution stamped on imported items when the import was opened for a
 // specific broker (brokerHint) and the file itself has no institution column —
@@ -702,7 +703,7 @@ export default function FileImportModal({ onClose, onImportItems, onImportTransa
         await onImportItems(item)
         if (onAddLot && item.symbol && item.quantity > 0 && item.purchasePrice > 0 && !/debt|deuda/i.test(item.type || '')) {
           const lotSym = (item.symbol || '').toUpperCase()
-          const lotDate = item.acquisitionDate || new Date().toISOString().split('T')[0]
+          const lotDate = item.acquisitionDate || todayLocalISO()
           // Re-importing the same file must not duplicate lots — qtyAtMonth sums them
           const itemInst = item.institution || ''
           const duplicate = existingLots.some(l =>
@@ -1039,7 +1040,7 @@ export default function FileImportModal({ onClose, onImportItems, onImportTransa
           quantity: clean.quantity,
           costBasis: clean.purchasePrice,
           currency: clean.currency || 'USD',
-          acquisitionDate: clean.acquisitionDate || new Date().toISOString().split('T')[0],
+          acquisitionDate: clean.acquisitionDate || todayLocalISO(),
         }))
       }
     }

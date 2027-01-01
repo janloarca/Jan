@@ -21,6 +21,7 @@ import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTic
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { chartFlowsForHeaderYtd, correctLedgerSnapshots } from '@/lib/ledgerAnchorYtd'
 import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
+import { calendarDate, calendarMonthStartTs, calendarToday, calendarYear, calendarYearStartTs } from '@/lib/calendarClock'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
 import { useEdgeFade } from '@/hooks/useEdgeFade'
@@ -750,11 +751,11 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           pts = pts.filter(dp => dp.ts >= fromTs && dp.ts <= toTs)
         }
         if (!reconciledInst && period === 'YTD') {
-          const yearStart = Date.UTC(new Date().getUTCFullYear(), 0, 1)
+          const yearStart = calendarYearStartTs()
           pts = pts.filter((dp) => dp.ts >= yearStart)
         }
         if (!reconciledInst && period === 'MTD') {
-          const monthStart = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+          const monthStart = calendarMonthStartTs()
           pts = pts.filter((dp) => dp.ts >= monthStart)
         }
         if (!reconciledInst && period === 'DAY' && pts.length > 0) {
@@ -772,7 +773,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         if (reconciledInst && pts.length > 0) {
           try {
             const acctKey = ledgerKeyOf(scopedItems)
-            const closeDate = lastStoredClose(acctKey && ledgerAccounts ? ledgerAccounts[acctKey]?.nav : null, new Date().toISOString().slice(0, 10))
+            const closeDate = lastStoredClose(acctKey && ledgerAccounts ? ledgerAccounts[acctKey]?.nav : null, calendarToday())
             const held = closeDate ? holdingsAtClose({ items, lots, accountKey: acctKey, closeDate, periodEnd: (acctKey && ledgerAccounts ? ledgerAccounts[acctKey]?.periodEnd : null) || null }) : null
             const tailItems = held && held.changed ? tailShapeItems(reconciledShapeItems(chartItems.map((it) => {
               const cur = it._originalCurrency || it.currency || 'USD'
@@ -878,12 +879,12 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         v: Number(dp.total),
       })).filter((p) => p.d && p.v > 0)
       : []
-    // FASE SN. Este `today` es el reloj (UTC): de noche en Guatemala ya es el
-    // día siguiente en Nueva York. 1S/1M/3M/1A no miden desde aquí; adentro,
+    // FASE SN. Este `today` es el día del usuario (medianoche local, desde el 31 dic 2026; antes era el
+    // día UTC). 1S/1M/3M/1A no miden desde aquí; adentro,
     // el inicio es el último cierre de `nav`. El primer punto de la serie ES
     // ese inicio, y el encabezado ("desde …") lee su fecha: los dos coinciden
     // y en ese punto el cambio desde el arranque es +$0.00.
-    const today = new Date().toISOString().slice(0, 10)
+    const today = calendarToday()
     const view = buildReconciledView({
       nav, flows, daily, period, today, custom: customRange,
       endValue: currentTotal > 0 ? currentTotal : null,
@@ -977,8 +978,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     if (period === 'CUSTOM' && customRange.from) {
       cutoff = new Date(customRange.from).getTime()
       ceiling = customRange.to ? new Date(customRange.to + 'T23:59:59').getTime() : now
-    } else if (period === 'YTD') cutoff = Date.UTC(new Date().getUTCFullYear(), 0, 1)
-    else if (period === 'MTD') cutoff = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+    } else if (period === 'YTD') cutoff = calendarYearStartTs()
+    else if (period === 'MTD') cutoff = calendarMonthStartTs()
     else if (period === 'ALL') cutoff = 0
     else cutoff = now - (periodDays[period] || 365) * 86400000
 
@@ -1052,7 +1053,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       const pinned = new Set([pts[0].ts])
       {
         const aSrc = shownInst === 'ALL' ? preferFullPortfolioPerDay(snapshots) : (snapshots || []).filter((s) => BROKER_NAV_SOURCES.includes(s._source))
-        const aSnap = findYearStartAnchor(aSrc, new Date().getUTCFullYear())
+        const aSnap = findYearStartAnchor(aSrc, calendarYear())
         if (aSnap && aSnap.date) pinned.add(new Date(aSnap.date).getTime())
       }
       const byWeek = new Map()
@@ -1293,7 +1294,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     // para hoy, el valor en vivo manda.
     if (hasBrokerItems && hasManualItems) {
       const todayStart = period !== 'DAY' && currentTotal > 0
-        ? Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate())
+        ? calendarDate().getTime()
         : Infinity
       const filtered = snapSource.filter((p) => p.src !== 'ibkr'
         || (overlayAddend(p.ts) > 0 && p.ts < todayStart))
@@ -1466,7 +1467,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     }
 
     if (!ledgerMode && (period === 'YTD' || period === 'ALL') && pts.length > 0) {
-      const year = new Date().getUTCFullYear()
+      const year = calendarYear()
       const yearStart = Date.UTC(year, 0, 1)
       if (period === 'YTD' && pts[0].ts > yearStart + 86400000) {
         // Anchor the synthetic year-start point on the SAME snapshot the Dietz
@@ -1547,7 +1548,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       }
     }
     if (!ledgerMode && period === 'MTD' && pts.length > 0) {
-      const monthStart = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+      const monthStart = calendarMonthStartTs()
       if (pts[0].ts > monthStart + 86400000) {
         pts.unshift({ ts: monthStart, date: new Date(monthStart), value: pts[0].value })
       }
@@ -1564,7 +1565,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       let anchorTs = null
       let anchorVal = null
       if (ledgerMode) {
-        const yearStartDay = `${new Date().getUTCFullYear()}-01-01`
+        const yearStartDay = `${calendarYear()}-01-01`
         const nav = ledgerAccount?.nav || []
         let prev = null
         for (const p of nav) {
@@ -1581,7 +1582,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       } else if (shownInst !== 'ALL') {
         const scopedAnchor = institutionYearAnchor({
           snapshots, scopedItems, shownInst,
-          year: new Date().getUTCFullYear(),
+          year: calendarYear(),
           convert, baseCurrency: baseCurrency || 'USD',
         })
         if (scopedAnchor) {
@@ -1738,7 +1739,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   // as a full-year return it isn't.
   const perfRebasedFrom = isPerf && !apiTransactional && firstRealTs != null
     && (period === 'YTD' || period === 'ALL')
-    && firstRealTs > Date.UTC(new Date().getUTCFullYear(), 0, 1) + 45 * 86400000
+    && firstRealTs > calendarYearStartTs() + 45 * 86400000
     && chartData.length > 0 && chartData[0].ts >= firstRealTs - 3600000
     ? firstRealTs : null
 
@@ -1957,7 +1958,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       // COMO se archiva: sus dos mitades, y la manual cuenta por cuenta, con el
       // MISMO criterio de agrupación que usa el panel (accountKeyOfItem). La
       // fila que no coincida con la del panel es la respuesta.
-      const anchorDate = `${new Date().getUTCFullYear()}-01-01`
+      const anchorDate = `${calendarYear()}-01-01`
       const anchorEntry = composed.find((c) => c.date === anchorDate)
       if (anchorEntry) {
         const navHalf = navAsOf(navByDate, anchorDate)
@@ -2374,7 +2375,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
 
   const handleSaveSnapshots = useCallback(async () => {
     if (!onSaveSnapshot) return
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = calendarToday()
     // Sanity gates: a fat-fingered extra zero or a future date silently corrupts
     // the chart's scale/history. Zero/negative rows also used to "save" and then
     // vanish (the chart filters value>0) with no explanation.
@@ -2808,7 +2809,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           wrong (FASE DV). */}
       {(period === 'YTD' || period === 'ALL') && !apiTransactional && firstRealTs != null && chartData.length > 1
         && !estimateNoticeDismissed && primaryBrokerId != null
-        && firstRealTs > Date.UTC(new Date().getUTCFullYear(), 0, 1) + 45 * 86400000
+        && firstRealTs > calendarYearStartTs() + 45 * 86400000
         && (isPerf || valueTrimFrom != null) && (
         <div className="relative flex items-start gap-2 px-2.5 py-1.5 pr-7 rounded-lg text-xs mb-3"
           style={{ backgroundColor: 'var(--alert-info-bg)', border: '1px solid var(--alert-info-border)', color: 'var(--alert-info-icon)' }}>
@@ -3231,12 +3232,12 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
           <label className="text-xs text-slate-400">{t('Desde', 'From')}:</label>
           <input type="date" value={customRange.from}
             onChange={e => setCustomRange(prev => ({ ...prev, from: e.target.value }))}
-            max={customRange.to || new Date().toISOString().split('T')[0]}
+            max={customRange.to || calendarToday()}
             className="px-2 py-1 bg-theme-base border border-glass-border rounded text-xs text-white focus:outline-none focus:border-[var(--accent-blue)]" />
           <label className="text-xs text-slate-400">{t('Hasta', 'To')}:</label>
           <input type="date" value={customRange.to}
             onChange={e => setCustomRange(prev => ({ ...prev, to: e.target.value }))}
-            max={new Date().toISOString().split('T')[0]}
+            max={calendarToday()}
             className="px-2 py-1 bg-theme-base border border-glass-border rounded text-xs text-white focus:outline-none focus:border-[var(--accent-blue)]" />
         </div>
       )}

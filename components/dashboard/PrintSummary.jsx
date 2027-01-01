@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { formatCurrency, categoryLabel } from './utils'
 import { subtypeLabel } from '@/lib/subtypeLabels'
 import { buildReportData, regionLabel } from '@/lib/reportData'
+import { calendarDate } from '@/lib/calendarClock'
 import { attributionRefusalText } from '@/lib/ytdAttribution'
 import { useModalExiting } from '@/components/ui/ModalMount'
 import { closeLabel } from '@/lib/closeLabel'
@@ -76,7 +77,10 @@ export default function PrintSummary({
 
   const now = new Date(data.meta.generatedTs)
   const dateStr = now.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })
-  const ytdDateStr = now.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+  // HOY del usuario (medianoche local), como fecha sola: el mismo día con el
+  // que corta el YTD (lib/calendarClock.js).
+  const today = calendarDate(now)
+  const ytdDateStr = today.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
   const periodLabel = useMemo(() => {
     if (period === 'week') {
       const from = new Date(now.getTime() - 7 * 86400000)
@@ -84,7 +88,7 @@ export default function PrintSummary({
     }
     if (period === 'month') return now.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
     if (period === 'quarter') return `${t('Trimestre', 'Quarter')} ${Math.floor(now.getMonth() / 3) + 1}, ${now.getFullYear()}`
-    if (period === 'ytd') return t(`Año ${now.getUTCFullYear()} al ${ytdDateStr}`, `Year ${now.getUTCFullYear()} through ${ytdDateStr}`)
+    if (period === 'ytd') return t(`Año ${today.getUTCFullYear()} al ${ytdDateStr}`, `Year ${today.getUTCFullYear()} through ${ytdDateStr}`)
     return t('Desde el inicio', 'Since inception')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, lang, data.meta.generatedTs])
@@ -314,7 +318,7 @@ export default function PrintSummary({
                 {data.performance.map((p) => {
                   const labels = {
                     '1m': t('1 mes', '1 month'), '3m': t('3 meses', '3 months'),
-                    ytd: t(`Año ${now.getUTCFullYear()} (YTD)`, `Year ${now.getUTCFullYear()} (YTD)`),
+                    ytd: t(`Año ${today.getUTCFullYear()} (YTD)`, `Year ${today.getUTCFullYear()} (YTD)`),
                     '1y': t('12 meses', '12 months'), all: t('Desde el inicio', 'Since inception'),
                     '3y': t('3 años (anualizado)', '3 years (annualized)'),
                     '5y': t('5 años (anualizado)', '5 years (annualized)'),

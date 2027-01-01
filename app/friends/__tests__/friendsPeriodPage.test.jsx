@@ -49,7 +49,8 @@ jest.mock('../../../lib/authFetch', () => ({
     const body = JSON.parse(opts.body)
     if (body.action === 'sync') {
       const { isPreviousPeriodClaim } = require('../../../lib/friendsPeriod')
-      jest.setSystemTime(new Date('2027-01-01T00:00:01Z'))
+      // 1 ene 00:00:01 en Guatemala: el año LOCAL cambia (medianoche local).
+      jest.setSystemTime(new Date('2027-01-01T06:00:01Z'))
       if (mockAlwaysReject || isPreviousPeriodClaim(body)) {
         return { ok: false, status: 409, data: { code: 'stale_period' } }
       }
@@ -74,7 +75,8 @@ const syncs = () => authFetch.mock.calls.map((c) => JSON.parse(c[1].body)).filte
 
 beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate', 'setTimeout', 'clearTimeout'] })
-  jest.setSystemTime(new Date('2026-12-31T23:59:59Z'))
+  // 31 dic 23:59:59 en Guatemala (UTC ya es 2027; el usuario sigue en 2026).
+  jest.setSystemTime(new Date('2027-01-01T05:59:59Z'))
   authFetch.mockClear()
   mockSave.mockClear()
   mockAlwaysReject = false

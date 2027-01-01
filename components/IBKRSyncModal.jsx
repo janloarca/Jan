@@ -18,6 +18,7 @@ import { normalizeIbkrCredentials, ibkrCredentialMessage } from '@/lib/ibkrCrede
 import { retryCannotFix, ibkrFixActionLabel, ibkrCooldownRemainingMs, formatCooldown } from '@/lib/ibkrSyncFeedback'
 import { closeLabel } from '@/lib/closeLabel'
 import { pressable } from '@/lib/pressable'
+import { calendarYearStartTs } from '@/lib/calendarClock'
 
 // Real-phase stepper: shows which of the 4 sync phases is running instead of a
 // time-based bar that fills at a fixed rate regardless of IBKR's actual state.
@@ -90,7 +91,7 @@ function DoneStep({ result, onClose, onComplementFile, credWarning, t }) {
   // o sea el usuario veía un flash ámbar desaparecer antes de poder leerlo.
   // Un modal que se cierra solo está afirmando "no hay nada más que leer acá".
   const shortHistory = result.items > 0 && result.equityHistory > 1 && result.equityOldest
-    && new Date(result.equityOldest).getTime() > Date.UTC(new Date().getUTCFullYear(), 0, 1) + 45 * 86400000
+    && new Date(result.equityOldest).getTime() > calendarYearStartTs() + 45 * 86400000
   const zeroFlows = result.items > 0 && !!result.sections && (result.impFlows ?? 0) === 0
   const multiAccount = !!result.sections && ((result.sections.unattributedEquityDates ?? 0) > 0
     || (result.sections.unattributedCashCurrencies ?? 0) > 0)

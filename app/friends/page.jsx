@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useDashboardData } from '@/hooks/useDashboardData'
 import { authFetch, safeJson } from '@/lib/authFetch'
 import { buildPublishStats, publishIdentity, publishDayKey, hasSomethingToPublish, publishBlockedBy, shouldPublishToday, PUBLISH_SCHEMA_VERSION } from '@/lib/friendsPublish'
-import { periodFromDayKey, currentPeriod, sameYear, sameMonth, canRecoverStalePeriod } from '@/lib/friendsPeriod'
+import { periodFromDayKey, currentPeriod, isCurrentForRanking, canRecoverStalePeriod } from '@/lib/friendsPeriod'
+import { browserTimeZone } from '@/lib/calendarClock'
 import { refreshPeriodClock } from '@/hooks/usePeriodClock'
 import { hasDemoData } from '@/lib/demoData'
 import { toastStyleFor, toastIconFor } from '@/lib/toastStyle'
@@ -236,7 +237,9 @@ function FriendsPageInner() {
       res = await authFetch('/api/friends', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        // La zona del navegador viaja en cada llamada: el servidor fecha la
+        // publicación con ella y arma el ranking del período de quien mira.
+        body: JSON.stringify({ ...payload, timeZone: browserTimeZone() }),
         signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
       })
     } catch (e) {
@@ -281,9 +284,9 @@ function FriendsPageInner() {
     const rows = (g.rows || []).map((r) => {
       if (r.periodYear == null || r.periodMonth == null) return r
       const period = { year: r.periodYear, month: r.periodMonth }
-      const now = new Date()
-      const dropYtd = !sameYear(period, now)
-      const dropMtd = !sameMonth(period, now)
+      const opts = { now: new Date(), ownerTimeZone: r.periodTz || 'UTC', viewerTimeZone: browserTimeZone() }
+      const dropYtd = !isCurrentForRanking(period, { ...opts, metric: 'ytd' })
+      const dropMtd = !isCurrentForRanking(period, { ...opts, metric: 'mtd' })
       if (!dropYtd && !dropMtd) return r
       return {
         ...r,
@@ -377,7 +380,7 @@ function FriendsPageInner() {
       if (e.code === 'stale_period') {
         refreshPeriodClock()
         const now = currentPeriod()
-        const sent = { periodYear: calcPeriod.year, periodMonth: calcPeriod.month }
+        const sent = { periodYear: calcPeriod.year, periodMonth: calcPeriod.month, timeZone: browserTimeZone() }
         if (canRecoverStalePeriod(sent) && !recoveredPeriodsRef.current.has(now.monthKey)) {
           recoveredPeriodsRef.current.add(now.monthKey)
           recoverAfterSyncRef.current = true

@@ -11,6 +11,7 @@ import { hasRealObservationAt } from '@/lib/snapshotSelect'
 import { useDirtyClose } from '@/hooks/useDirtyClose'
 import DiscardHint from '@/components/ui/DiscardHint'
 import { closeLabel } from '@/lib/closeLabel'
+import { calendarDate, calendarMonthKey, calendarToday, calendarYear } from '@/lib/calendarClock'
 
 // Return calibration, PER ACCOUNT: every broker app shows its own return, so a
 // single % for the whole portfolio cannot represent accounts with different
@@ -43,8 +44,9 @@ export default function CalibrateReturnModal({ onClose, onSaved, preferredAccoun
   useEscClose(onClose)
   const trapRef = useFocusTrap()
   const t = (es, en) => lang === 'es' ? es : en
-  const year = new Date().getUTCFullYear()
-  const todayStr = new Date().toISOString().split('T')[0]
+  // El año y el día del calendario del usuario (medianoche local).
+  const year = calendarYear()
+  const todayStr = calendarToday()
 
   // The eight windows, mirroring the chart's period tabs exactly (DAY, 1W,
   // MTD, 1M, 3M, YTD, 1Y, ALL). Each one becomes its own anchor: the % is
@@ -55,18 +57,19 @@ export default function CalibrateReturnModal({ onClose, onSaved, preferredAccoun
   // also records the exact MOMENT it was typed (_calibratedAt), so a % entered
   // at 9:00 stays anchored to 9:00 and everything measured after simply
   // accumulates on top of it.
+  // Las ventanas se cuentan desde HOY del usuario (fecha sola, medianoche local).
   const shiftDays = (days) => {
-    const d = new Date()
+    const d = calendarDate()
     d.setUTCDate(d.getUTCDate() - days)
     return d
   }
   const shiftMonths = (months) => {
-    const d = new Date()
+    const d = calendarDate()
     d.setUTCMonth(d.getUTCMonth() - months)
     return d
   }
   const asDateStr = (d) => d.toISOString().split('T')[0]
-  const monthStartStr = `${year}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}-01`
+  const monthStartStr = `${calendarMonthKey()}-01`
   const PERIODS = [
     { kind: 'day', label: t('Hoy', 'Today'), startDate: asDateStr(shiftDays(1)), placeholder: '0.15' },
     { kind: '1w', label: t('1S', '1W'), startDate: asDateStr(shiftDays(7)), placeholder: '0.42' },

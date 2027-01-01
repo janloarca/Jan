@@ -5,6 +5,7 @@ import BusyLabel from '@/components/ui/BusyLabel'
 import { ZoomIn, ZoomOut, FileText, FileSpreadsheet, RefreshCw } from 'lucide-react'
 import ChispudoLoader from '@/components/ui/ChispudoLoader'
 import { todayLocalISO } from '@/lib/localDate'
+import { calendarMonthKey, calendarYear } from '@/lib/calendarClock'
 import { formatCurrency, formatDate, getItemValue, getTypeCategory, isExcludedFromNetWorth, isBankLike, isMarketPriced, getEffectiveYield, TYPE_COLORS, BROKER_NAV_SOURCES, DEBT_CLARIFICATION, CATEGORY_ORDER, debtTermLabel } from './utils'
 import { toRawItem } from '@/lib/rawItem'
 import { applyObservations, upsertObservation, removeObservation, findObservation, observationGap } from '@/lib/sheetObservations'
@@ -295,7 +296,8 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     }
   }
 
-  // Rollover 2027 (UTC, decisión del COO alineada con #668). `now` se refresca
+  // Rollover de mes/año a la MEDIANOCHE LOCAL del usuario (lib/calendarClock.js,
+  // pedido del usuario 31 dic 2026; antes era UTC). `now` se refresca
   // solo cada minuto y al volver a la pestaña: una Hoja abierta cruza el cambio
   // de mes/año sin recargar. Antes `new Date()` solo se releía si algo más
   // provocaba un render, y la lista de años ni siquiera dependía del año.
@@ -313,10 +315,11 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     }
   }, [])
   const now = useMemo(() => new Date(clockMs), [clockMs])
-  const currentMonthKey = getMonthKey(now)
-  // El año en curso se lee en UTC, igual que currentMonthKey: el año cambia a
-  // las 18:00 GT del 31 de diciembre, junto con el mes actual.
-  const currentYearUtc = now.getUTCFullYear()
+  // El mes y el año en curso son los del calendario del usuario: cambian a su
+  // medianoche local, igual que el YTD del encabezado y la gráfica AÑO. Las
+  // llaves 'YYYY-MM' de los meses guardados no cambian de formato.
+  const currentMonthKey = calendarMonthKey(now)
+  const currentYear = calendarYear(now)
 
   // The earliest year the picker offers must reflect what history actually
   // EXISTS, not just what an item's own date claims — a Flex Query import or a
@@ -325,7 +328,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
   // unreliable anyway). Without this, importing years of real history left the
   // year selector still capped at whatever the items themselves implied.
   const earliestYear = useMemo(() => {
-    let earliest = currentYearUtc - 1
+    let earliest = currentYear - 1
     items.forEach(it => {
       const dateStr = it.acquisitionDate || it.createdAt
       if (dateStr) {
@@ -342,15 +345,15 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
       if (y >= 2000 && y < earliest) earliest = y
     })
     return earliest
-  }, [items, snapshots, currentYearUtc])
+  }, [items, snapshots, currentYear])
 
   const availableYears = useMemo(() => {
     const years = []
-    for (let y = earliestYear; y <= currentYearUtc; y++) years.push(y)
+    for (let y = earliestYear; y <= currentYear; y++) years.push(y)
     return years
-  }, [earliestYear, currentYearUtc])
+  }, [earliestYear, currentYear])
 
-  const [selectedYear, setSelectedYear] = useState(currentYearUtc)
+  const [selectedYear, setSelectedYear] = useState(currentYear)
 
   // 'monthly' = the existing month-by-month matrix for one year. 'yoy' = one
   // column per YEAR instead, reusing every row/footer/export below unchanged
@@ -364,7 +367,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
   const months = useMemo(() => {
     if (viewMode === 'yoy') return yearEndMonthKeys(availableYears, currentMonthKey)
     const result = []
-    const endMonth = selectedYear === now.getUTCFullYear() ? now.getUTCMonth() : 11
+    const endMonth = selectedYear === Number(currentMonthKey.slice(0, 4)) ? Number(currentMonthKey.slice(5, 7)) - 1 : 11
     for (let m = 0; m <= endMonth; m++) {
       result.push(getMonthKey(new Date(Date.UTC(selectedYear, m, 1))))
     }
@@ -709,7 +712,11 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
       const val = it.isDebt ? -getItemValue(it) : getItemValue(it)
       if (it.id) data[it.id] = { value: val, symbol: it.symbol || it.name || '', category: getTypeCategory(it), institution: it.institution || '' }
     })
-    onSaveItemSnapshots(currentMonthKey, data, baseCurrency || 'USD', { sig: inputSig })
+    // `live`: es el valor de HOY para el mes en curso. Si otra sesión ya abrió
+    // un mes POSTERIOR (p. ej. la versión anterior, en UTC, escribió 2027-01
+    // desde las 18:00 GT del 31 dic), este mes ya está cerrado y no se pisa
+    // (ver saveItemSnapshots en useFirestoreItems).
+    onSaveItemSnapshots(currentMonthKey, data, baseCurrency || 'USD', { sig: inputSig, live: true })
   }, [onSaveItemSnapshots, items, currentMonthKey, baseCurrency, inputSig])
 
   // What the compute effect below READS to decide which months are missing, kept
@@ -976,7 +983,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     // Rollover 2027: Recalcular reemplaza el doc entero de cada mes pasado
     // (`replace: true`), y para una cuenta sin movimientos la reconstrucción
     // devuelve el saldo de HOY. En enero eso borraba los cierres guardados de
-    // 2026. Opción elegida: recalcular SOLO los meses del año en curso (UTC),
+    // 2026. Opción elegida: recalcular SOLO los meses del año en curso (local),
     // nunca los de años anteriores. Es más simple y más seguro que pedir
     // confirmación: el refresh del header dispara este mismo recálculo sin que
     // el usuario lo pida explícitamente, así que una confirmación ahí sería un
@@ -1676,7 +1683,7 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     URL.revokeObjectURL(url)
   }, [categories, months, currentMonthKey, historicalItems, monthlyTotals, grandTotal, fallbackMonths, selectedYear, lang, viewMode, baseCurrency, closedRowsFor])
 
-  const isCurrentYear = selectedYear === currentYearUtc
+  const isCurrentYear = selectedYear === currentYear
   const prevMonthKey = months.length >= 2 ? months[months.length - 2] : null
   const prevTotal = prevMonthKey ? monthlyTotals[prevMonthKey] : null
   const monthlyReturn = isCurrentYear && prevTotal && grandTotal > 0 ? ((grandTotal - prevTotal) / prevTotal) * 100 : null
