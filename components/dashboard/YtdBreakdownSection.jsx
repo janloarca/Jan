@@ -145,7 +145,8 @@ export default function YtdBreakdownSection({
       ? (lang === 'es' ? 'Datos incompletos' : 'Incomplete data')
       : null
 
-  const ytdPositive = (ytdChange ?? 0) >= 0
+  const headerSign = signOf(cv(ytdChange ?? 0))
+  const headerPct = returnYTD != null && isFinite(returnYTD) ? signOf(returnYTD) : null
   const titleId = `${YTD_BREAKDOWN_ID}-title`
 
   const closeAll = () => { setInfoOpen(false); onClose?.() }
@@ -170,11 +171,11 @@ export default function YtdBreakdownSection({
       <section id={YTD_BREAKDOWN_ID} data-testid="ytd-disclosure">
         {isFinite(ytdChange) && (
           <div className="mb-3">
-            <p className="text-xl font-mono tabular-nums font-medium" style={{ color: ytdPositive ? 'var(--accent-green)' : 'var(--text-negative)' }}>
-              {ytdPositive ? '▲' : '▼'}{' '}
-              {cv(ytdChange) >= 0 ? '+' : ''}{formatCurrency(cv(ytdChange), cur)}
-              {returnYTD != null && isFinite(returnYTD) && (
-                <span className="text-base">{' '}({returnYTD >= 0 ? '+' : ''}{returnYTD.toFixed(2)}%)</span>
+            <p className="text-xl font-mono tabular-nums font-medium" style={{ color: TONE_COLOR[headerSign.tone] }}>
+              {headerSign.arrow ? `${headerSign.arrow} ` : ''}
+              {headerSign.sign}{formatCurrency(Math.abs(headerSign.value), cur)}
+              {headerPct && (
+                <span className="text-base">{' '}({headerPct.sign}{Math.abs(headerPct.value).toFixed(2)}%)</span>
               )}
             </p>
             {statusLabel && (

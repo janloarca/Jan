@@ -53,6 +53,8 @@ import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
 import { computePortfolioWindowTWR, computeReconciledAccountTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
+import { finalizeInstitutionYearSeries, institutionYearFlows, institutionYearReturn, accountPointsFromHistory } from '@/lib/institutionYearSeries'
+import { ytdTransferLegs, dayOfTx, flowsForAccountView, flowSettledBy, settledFlows } from '@/lib/internalTransferFlows'
 import { correctLedgerAnchor, correctLedgerSnapshots, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
@@ -2012,7 +2014,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // FASE OG: el ingreso de HOY se cuenta sobre los movimientos del universo
     // que se muestra; un cupón que cayó en un ítem de OTRO portafolio no es
     // "hoy" de este.
-    () => computeDayChange({ items: portfolioItems, transactions: viewTransactions, netWorth, convert, baseCurrency }),
+    () => computeDayChange({ items: portfolioItems, transactions: settledFlows(viewTransactions, { today: calendarToday() }), netWorth, convert, baseCurrency }),
     [netWorth, portfolioItems, viewTransactions, convert, baseCurrency]
   )
 
@@ -2180,6 +2182,9 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
               // No tiene por que ser la fecha del ancla, y cuando se separan el
               // panel mide los arranques en un dia distinto al que declara.
               measuredTs: picked.startTs ?? null,
+              // Serie con desglose por ítem: el % de cada cuenta se encadena
+              // sobre estos mismos puntos, no sobre una foto de arranque y hoy.
+              points: pts.filter((p) => p && p.byKey).map((p) => ({ ts: p.ts, byKey: p.byKey })),
             })
           } else if (!cancelled) {
             setYtdEndpoints(null)
@@ -2495,6 +2500,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           if (settings?.ledgerAccounts) {
             sinceFlows = dropInternalLedgerTransfers(sinceFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
           }
+          sinceFlows = settledFlows(sinceFlows, { today: calendarToday(), endTs: sinceEndTs })
           const twrSince = computePortfolioWindowTWR({
             snapshots: augmentedSnapshots,
             startTs: firstTs,
@@ -2580,6 +2586,9 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       if (dropped > startVal) ytdCostBase = dropped
     }
     const endTsNow = Date.now()
+    // Un flujo posterior a hoy, o posterior al valor final, todavía no está
+    // en el patrimonio. Restarlo inventa una pérdida. Misma regla que la gráfica.
+    ytdFlows = settledFlows(ytdFlows, { today: todayStr, endTs: endTsNow })
     const { pct, abs, weightedCapital } = computeModifiedDietz({
       startValue: startVal, endValue: totalAssets,
       startTs, endTs: endTsNow,
@@ -2824,23 +2833,40 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         .filter((p) => p && p.d && Number(p.v) > 0)
         .map((p) => ({ d: p.d, v: toBase(Number(p.v)), r: p.r, ...(p.f === 'd' ? { f: 'd' } : {}) }))
       const flows = (viewTransactions || [])
-        .filter((tx) => isLedgerFlow(tx) && String(tx._ledgerAccount) === String(key) && tx.date)
+        .filter((tx) => isLedgerFlow(tx) && String(tx._ledgerAccount) === String(key) && tx.date && flowSettledBy(tx, { today: calendarToday() }))
         .map((tx) => {
           const raw = Math.abs(Number(tx.totalAmount ?? tx.amount ?? 0)) || 0
           const amount = convert ? convert(raw, tx.currency || 'USD', bc) : raw
           return { date: String(tx.date).slice(0, 10), amount: (tx.type || '').toUpperCase() === 'WITHDRAWAL' ? -amount : amount }
         })
+      const ledgerIds = new Set(acctItems.map((it) => it.id).filter(Boolean))
+      for (const leg of flowsForAccountView(viewTransactions || [], portfolioItems || [], {
+        scopedIds: ledgerIds, convert, baseCurrency: bc, today: calendarToday(),
+      })) {
+        if (!leg || !leg._internalTransferLeg || !leg.date) continue
+        const raw = Math.abs(Number(leg.totalAmount ?? 0)) || 0
+        const amount = convert ? convert(raw, leg.currency || 'USD', bc) : raw
+        flows.push({ date: String(leg.date).slice(0, 10), amount: leg.type === 'WITHDRAWAL' ? -amount : amount })
+      }
       const daily = (ledgerShapeByKey[key] || []).map((p) => ({ d: p.d, v: toBase(p.v) }))
+      const today = calendarToday()
       const rec = reconciledAccountYtd({
         nav, flows, daily,
-        today: calendarToday(),
+        today,
         endValue: endValue > 0 ? endValue : null,
         now: Date.now(),
       })
+      // El desglose tiene que sumar el YTD del ENCABEZADO. Ese YTD arranca en
+      // ytdStartTs (el ancla del portafolio). El TWR conciliado de AÑO arranca
+      // en el cierre del 31 dic, que el 1 de enero es un día antes: la fila
+      // mostraba la ganancia del broker y «Sin atribuir» la cancelaba para
+      // cuadrar con un encabezado que todavía no la había medido.
+      // La fila usa el mismo AÑO que la gráfica conciliada: ancla en el
+      // cierre anterior al 1 de enero, no en el día del ancla del portafolio.
       if (rec) out[key] = rec
     }
     return Object.keys(out).length > 0 ? out : null
-  }, [ledgerAccountsSetting, portfolioItems, viewTransactions, ledgerShapeByKey, convert, baseCurrency])
+  }, [ledgerAccountsSetting, portfolioItems, viewTransactions, ledgerShapeByKey, convert, baseCurrency, ytdStartTs])
 
   // "What is actually driving my YTD", rebuilt per ACCOUNT (FASE GR).
   //
@@ -2919,6 +2945,12 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // cuenta), que es justo lo que la gráfica escopada NO netea.
     const internalByAccount = new Map()
     let unattributedFlow = 0
+    const flowTxByAccount = new Map()
+    const rememberFlow = (key, tx) => {
+      if (!key || !tx) return
+      if (!flowTxByAccount.has(key)) flowTxByAccount.set(key, [])
+      flowTxByAccount.get(key).push(tx)
+    }
     const addFlow = (key, amt, ts) => {
       flowByAccount.set(key, (flowByAccount.get(key) || 0) + amt)
       flowBaseByAccount.set(key, (flowBaseByAccount.get(key) || 0) + amt * ((nowTs - ts) / windowMs))
@@ -2927,7 +2959,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       const type = (tx.type || '').toUpperCase()
       if (type !== 'DEPOSIT' && type !== 'WITHDRAWAL') return
       const txTs = tx.date ? new Date(tx.date).getTime() : NaN
-      if (!isFinite(txTs) || txTs < ytdStartTs || txTs > nowTs) return
+      if (!isFinite(txTs) || txTs < ytdStartTs || !flowSettledBy(tx, { today: calendarToday(), endTs: nowTs })) return
       const raw = Math.abs(Number(tx.totalAmount ?? 0))
       if (!isFinite(raw)) return
       const amt = (convert ? convert(raw, tx.currency || 'USD', baseCurrency || 'USD') : raw)
@@ -2951,6 +2983,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           : ((tx._linkedItemId && accountOf.get(tx._linkedItemId)) || bySymbol())
       if (!key) { unattributedFlow += amt; return }
       addFlow(key, amt, txTs)
+      rememberFlow(key, tx)
     })
 
     // Money moving BETWEEN two of the user's own accounts is not a return for
@@ -2958,11 +2991,13 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // it did not lose it. The portfolio-level Dietz never sees these movements
     // (it nets DEPOSIT/WITHDRAWAL only), which is exactly right for the headline
     // and exactly wrong for a per-account split, so they are netted here as an
-    // outflow on one side and an inflow on the other. Equal and opposite, they
-    // cancel across accounts, so the rows still add up to the headline.
+    // outflow on one side and an inflow on the other.
     //
     // Two forms of it:
-    //   - an explicit TRANSFER between two accounts.
+    //   - an explicit TRANSFER between two accounts. Each recorded leg is a
+    //     flow of THAT account, even if the other leg is missing: the balance
+    //     moved, and leaving it out reads the move as a gain or a loss.
+    //     Destination amount is transferCredit (GTQ out, USD in).
     //   - a coupon or dividend an asset GENERATED but that was paid out in cash
     //     to a different account (incomeDestination). Netting the arriving cash
     //     out of the receiver and back into the generator is what reproduces the
@@ -2970,26 +3005,36 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     //     coupon, the cash account merely holds it. Without this the generating
     //     account reads as flat for a year it did earn, and the cash account
     //     reads as having produced a return out of nowhere.
-    //
-    // Only when BOTH ends resolve to an account: crediting one side alone would
-    // invent money at the portfolio level. A TransferModal row carries no item
-    // ids at all, so it is skipped rather than half-applied.
+    const anchorDay = ytdStartTs != null && Number.isFinite(Number(ytdStartTs))
+      ? new Date(Number(ytdStartTs)).toISOString().slice(0, 10)
+      : null
+    const todayDay = calendarToday()
+    ytdTransferLegs(transactions, portfolioItems, { convert, baseCurrency }).forEach((leg) => {
+      const day = dayOfTx(leg)
+      // El snapshot del día del ancla ya contiene los movimientos de ese día.
+      if (!day || (anchorDay && day <= anchorDay) || !flowSettledBy(leg, { today: todayDay })) return
+      const key = leg._accountKey
+      if (!key || !accountOf || ![...accountOf.values()].includes(key)) return
+      const txTs = Date.parse(`${day}T12:00:00Z`)
+      const raw = Math.abs(Number(leg.totalAmount ?? 0))
+      if (!isFinite(raw) || raw === 0 || !isFinite(txTs)) return
+      const signed = (convert ? convert(raw, leg.currency || 'USD', baseCurrency || 'USD') : raw)
+        * (leg.type === 'WITHDRAWAL' ? -1 : 1)
+      if (!isFinite(signed)) return
+      addFlow(key, signed, txTs)
+      rememberFlow(key, leg)
+      internalByAccount.set(key, (internalByAccount.get(key) || 0) + signed)
+    })
     ;(transactions || []).forEach((tx) => {
       const txTs = tx.date ? new Date(tx.date).getTime() : NaN
-      if (!isFinite(txTs) || txTs < ytdStartTs || txTs > nowTs) return
+      if (!isFinite(txTs) || txTs < ytdStartTs || !flowSettledBy(tx, { today: calendarToday(), endTs: nowTs })) return
       const type = (tx.type || '').toUpperCase()
       let fromKey = null
       let toKey = null
       let cur = tx.currency || 'USD'
       if (type === 'TRANSFER') {
-        // FASE LU (reemplaza el neteo interno de deuda de FASE LT): con la
-        // deuda fuera del universo, un TRANSFER que la cruza ya NO es interno:
-        // es un flujo externo de la cuenta visible, y llega como el
-        // DEPOSIT/WITHDRAWAL sintético de ytdFlowsUsed (lib/assetReturns.js),
-        // atribuido arriba por _linkedItemId como cualquier otro flujo. Acá
-        // solo se netean traspasos entre dos cuentas de ACTIVOS.
-        fromKey = tx._originItemId ? accountOf.get(tx._originItemId) : null
-        toKey = tx._linkedItemId ? accountOf.get(tx._linkedItemId) : null
+        // Las patas del traspaso ya se netearon arriba, cada una por su lado.
+        return
       } else if (type === 'SELL') {
         // Venta con "queda en el portafolio": el efectivo sale de la posicion
         // vendida y aterriza en OTRA cuenta (`_destinationItemId`). Es dinero
@@ -3019,6 +3064,8 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       if (!isFinite(amt)) return
       addFlow(toKey, amt, txTs)
       addFlow(fromKey, -amt, txTs)
+      rememberFlow(toKey, { type: 'DEPOSIT', date: tx.date, totalAmount: raw, currency: cur, ts: txTs })
+      rememberFlow(fromKey, { type: 'WITHDRAWAL', date: tx.date, totalAmount: raw, currency: cur, ts: txTs })
       // FASE IJ: se guarda CUÁNTO de la fila es movimiento interno. La gráfica
       // escopada netea solo DEPOSIT/WITHDRAWAL (flowTypes en
       // PortfolioGrowthChart), así que un traspaso entre cuentas propias lo lee
@@ -3280,6 +3327,34 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       return [...set][0]
     }
 
+    // % de cada fila: TWR del motor compartido sobre arranque → hoy, con los
+    // mismos flujos que ya se netearon (incluidas las patas de traspaso).
+    const accountTwrPct = (key, start, endVal) => {
+      if (!(start > 0) || !(endVal > 0) || !(nowTs > ytdStartTs)) return null
+      const scoped = (portfolioItems || []).filter((it) => accountOf.get(it.id) === key)
+      const history = accountPointsFromHistory(ytdEndpoints?.points, portfolioItems, key, { convert, baseCurrency })
+      const series = finalizeInstitutionYearSeries({
+        points: history.length > 0 ? history : [{ ts: ytdStartTs, value: start }],
+        snapshots,
+        scopedItems: scoped,
+        shownInst: key,
+        currentTotal: endVal,
+        now: nowTs,
+        convert,
+        baseCurrency,
+      })
+      const lastTs = series.length > 0 ? series[series.length - 1].ts : nowTs
+      const flows = institutionYearFlows(flowTxByAccount.get(key) || [], { today: calendarToday(), endTs: lastTs })
+      const twr = institutionYearReturn({
+        series,
+        flows,
+        items: scoped,
+        convert,
+        baseCurrency,
+      })
+      return twr && Number.isFinite(twr.pct) ? twr.pct : null
+    }
+
     const build = (brokerStartOverride, brokerSrc) => [...endByAccount.keys()].map((k) => {
       const realStart = (k === 'ibkr' && brokerStartOverride != null && brokerStartOverride > 0)
         ? brokerStartOverride
@@ -3299,6 +3374,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         start: realStart != null ? realStart : (startByAccount.get(k) || 0),
         startIsReal: realStart != null,
         internal: internalByAccount.get(k) || 0,
+        ret: accountTwrPct(k, realStart != null ? realStart : (startByAccount.get(k) || 0), endByAccount.get(k) || 0),
       }
     })
 
@@ -3323,6 +3399,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         start: convertSnapshot(archivedAcc[k] || 0) + ((ytdStartLateByAccount || {})[k] || 0),
         startIsReal: true,
         internal: internalByAccount.get(k) || 0,
+        ret: accountTwrPct(k, convertSnapshot(archivedAcc[k] || 0) + ((ytdStartLateByAccount || {})[k] || 0), endByAccount.get(k) || 0),
       }))
     }
     // Cuentas que estaban en el ancla y ya no existen: su valor es parte del
@@ -3493,6 +3570,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       mtdFlows = dropInternalLedgerTransfers(mtdFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
     }
     const endTsMtd = Date.now()
+    mtdFlows = settledFlows(mtdFlows, { today: calendarToday(), endTs: endTsMtd })
     const twrMtd = computePortfolioWindowTWR({
       snapshots: augmentedSnapshots,
       startTs,
