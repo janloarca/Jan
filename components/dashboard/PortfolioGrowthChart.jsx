@@ -21,7 +21,7 @@ import { buildReconciledView, reconciledWindowTwr, reconciledShapeItems, timeTic
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { chartFlowsForHeaderYtd, correctLedgerSnapshots } from '@/lib/ledgerAnchorYtd'
 import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
-import { flowsForAccountView } from '@/lib/internalTransferFlows'
+import { flowsForAccountView, flowSettledBy } from '@/lib/internalTransferFlows'
 import { calendarDate, calendarMonthStartTs, calendarToday, calendarYear, calendarYearStartTs } from '@/lib/calendarClock'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
@@ -885,7 +885,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       .filter((p) => p && p.d && Number(p.v) > 0)
       .map((p) => ({ d: p.d, v: toBase(Number(p.v)), r: p.r, ...(p.f === 'd' ? { f: 'd' } : {}) }))
     const flows = (transactions || [])
-      .filter((tx) => isLedgerFlow(tx) && String(tx._ledgerAccount) === scopedLedgerKey && tx.date)
+      .filter((tx) => isLedgerFlow(tx) && String(tx._ledgerAccount) === scopedLedgerKey && tx.date && flowSettledBy(tx, { today: calendarToday() }))
       .map((tx) => {
         const raw = Math.abs(Number(tx.totalAmount ?? tx.amount ?? 0)) || 0
         const amount = convert ? convert(raw, tx.currency || 'USD', bc) : raw
@@ -1709,7 +1709,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   )
   const returnTransactions = useMemo(
     () => {
-      const base = (flowAware || apiTransactional) ? (scopedFlowTx || []) : (scopedFlowTx || []).filter((tx) => tx._source !== 'ibkr')
+      const raw = (flowAware || apiTransactional) ? (scopedFlowTx || []) : (scopedFlowTx || []).filter((tx) => tx._source !== 'ibkr')
+      const base = raw.filter((tx) => flowSettledBy(tx, { today: calendarToday() }))
       return chartFlowsForHeaderYtd(base, transactions, items, {
         shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
       })
@@ -1787,7 +1788,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     // ancla del encabezado: los aportes son los mismos que netea el encabezado
     // (sin el depósito del ledger que es un traspaso interno). El resto de
     // vistas y rangos recibe la MISMA lista de siempre.
-    const contributionFlows = chartFlowsForHeaderYtd(scopedFlowTx || [], transactions, items, {
+    const contributionFlows = chartFlowsForHeaderYtd((scopedFlowTx || []).filter((tx) => flowSettledBy(tx, { today: calendarToday() })), transactions, items, {
       shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
     })
     const txEvents = (contributionFlows || [])
@@ -2329,11 +2330,11 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       const ty = (tx.type || '').toUpperCase()
       if (ty !== 'DEPOSIT' && ty !== 'WITHDRAWAL') return false
       if (tx._source === 'manual_loan_proceeds') return false
-      const ts = new Date(tx.date).getTime()
       // Un flujo posterior al último punto (interés fechado a fin de mes,
-      // por ejemplo) todavía no está en el valor final. Restarlo inventa
-      // una pérdida en el $ mientras el % no lo ve.
-      return Number.isFinite(ts) && ts <= endTs
+      // un traspaso programado para el próximo día hábil) todavía no está
+      // en el valor final. Restarlo inventa una pérdida en el $ mientras
+      // el % no lo ve. Misma regla que #677, ahora también contra HOY.
+      return flowSettledBy(tx, { today: calendarToday(), endTs })
     })
     // Un depósito del día del arranque ya está en el primer punto cuando ese
     // punto cubre al menos la mitad del depósito. La mitad tolera que, en

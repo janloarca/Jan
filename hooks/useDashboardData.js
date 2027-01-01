@@ -53,7 +53,7 @@ import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
 import { computePortfolioWindowTWR, computeReconciledAccountTWR, computeChainedTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
-import { ytdTransferLegs, dayOfTx, flowsForAccountView } from '@/lib/internalTransferFlows'
+import { ytdTransferLegs, dayOfTx, flowsForAccountView, flowSettledBy, settledFlows } from '@/lib/internalTransferFlows'
 import { correctLedgerAnchor, correctLedgerSnapshots, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
 import { checkPriceAlerts } from '@/lib/notifications'
@@ -2013,7 +2013,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // FASE OG: el ingreso de HOY se cuenta sobre los movimientos del universo
     // que se muestra; un cupón que cayó en un ítem de OTRO portafolio no es
     // "hoy" de este.
-    () => computeDayChange({ items: portfolioItems, transactions: viewTransactions, netWorth, convert, baseCurrency }),
+    () => computeDayChange({ items: portfolioItems, transactions: settledFlows(viewTransactions, { today: calendarToday() }), netWorth, convert, baseCurrency }),
     [netWorth, portfolioItems, viewTransactions, convert, baseCurrency]
   )
 
@@ -2496,6 +2496,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
           if (settings?.ledgerAccounts) {
             sinceFlows = dropInternalLedgerTransfers(sinceFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
           }
+          sinceFlows = settledFlows(sinceFlows, { today: calendarToday(), endTs: sinceEndTs })
           const twrSince = computePortfolioWindowTWR({
             snapshots: augmentedSnapshots,
             startTs: firstTs,
@@ -2581,6 +2582,9 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       if (dropped > startVal) ytdCostBase = dropped
     }
     const endTsNow = Date.now()
+    // Un flujo posterior a hoy, o posterior al valor final, todavía no está
+    // en el patrimonio. Restarlo inventa una pérdida. Misma regla que la gráfica.
+    ytdFlows = settledFlows(ytdFlows, { today: todayStr, endTs: endTsNow })
     const { pct, abs, weightedCapital } = computeModifiedDietz({
       startValue: startVal, endValue: totalAssets,
       startTs, endTs: endTsNow,
@@ -2825,7 +2829,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
         .filter((p) => p && p.d && Number(p.v) > 0)
         .map((p) => ({ d: p.d, v: toBase(Number(p.v)), r: p.r, ...(p.f === 'd' ? { f: 'd' } : {}) }))
       const flows = (viewTransactions || [])
-        .filter((tx) => isLedgerFlow(tx) && String(tx._ledgerAccount) === String(key) && tx.date)
+        .filter((tx) => isLedgerFlow(tx) && String(tx._ledgerAccount) === String(key) && tx.date && flowSettledBy(tx, { today: calendarToday() }))
         .map((tx) => {
           const raw = Math.abs(Number(tx.totalAmount ?? tx.amount ?? 0)) || 0
           const amount = convert ? convert(raw, tx.currency || 'USD', bc) : raw
@@ -2964,7 +2968,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       const type = (tx.type || '').toUpperCase()
       if (type !== 'DEPOSIT' && type !== 'WITHDRAWAL') return
       const txTs = tx.date ? new Date(tx.date).getTime() : NaN
-      if (!isFinite(txTs) || txTs < ytdStartTs || txTs > nowTs) return
+      if (!isFinite(txTs) || txTs < ytdStartTs || !flowSettledBy(tx, { today: calendarToday(), endTs: nowTs })) return
       const raw = Math.abs(Number(tx.totalAmount ?? 0))
       if (!isFinite(raw)) return
       const amt = (convert ? convert(raw, tx.currency || 'USD', baseCurrency || 'USD') : raw)
@@ -3017,7 +3021,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     ytdTransferLegs(transactions, portfolioItems, { convert, baseCurrency }).forEach((leg) => {
       const day = dayOfTx(leg)
       // El snapshot del día del ancla ya contiene los movimientos de ese día.
-      if (!day || (anchorDay && day <= anchorDay) || (todayDay && day > todayDay)) return
+      if (!day || (anchorDay && day <= anchorDay) || !flowSettledBy(leg, { today: todayDay })) return
       const key = leg._accountKey
       if (!key || !accountOf || ![...accountOf.values()].includes(key)) return
       const txTs = Date.parse(`${day}T12:00:00Z`)
@@ -3032,7 +3036,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     })
     ;(transactions || []).forEach((tx) => {
       const txTs = tx.date ? new Date(tx.date).getTime() : NaN
-      if (!isFinite(txTs) || txTs < ytdStartTs || txTs > nowTs) return
+      if (!isFinite(txTs) || txTs < ytdStartTs || !flowSettledBy(tx, { today: calendarToday(), endTs: nowTs })) return
       const type = (tx.type || '').toUpperCase()
       let fromKey = null
       let toKey = null
@@ -3561,6 +3565,7 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       mtdFlows = dropInternalLedgerTransfers(mtdFlows, transactions, portfolioItems, { convert, baseCurrency }).flows
     }
     const endTsMtd = Date.now()
+    mtdFlows = settledFlows(mtdFlows, { today: calendarToday(), endTs: endTsMtd })
     const twrMtd = computePortfolioWindowTWR({
       snapshots: augmentedSnapshots,
       startTs,
