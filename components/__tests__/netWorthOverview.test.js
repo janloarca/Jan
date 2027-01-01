@@ -6,7 +6,8 @@ import React from 'react'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import NetWorthCard from '../dashboard/NetWorthCard'
 
-afterEach(cleanup)
+beforeEach(() => { jest.useFakeTimers({ now: new Date('2026-12-24T18:00:00Z'), advanceTimers: true }) })
+afterEach(() => { cleanup(); jest.useRealTimers() })
 
 const items = [
   { id: '1', type: 'Stock', symbol: 'VICI', name: 'VICI', quantity: 10, currentPrice: 30, change1d: 1.2, _change1dAsOf: '2026-12-24' },
@@ -133,7 +134,8 @@ test('la i de HOY abre un popup y deja el detalle limpio', () => {
   fireEvent.click(screen.getByRole('button', { name: /Cómo se leen estos movimientos/ }))
   const info = screen.getByRole('dialog', { name: /Cómo leer estos movimientos/ })
   expect(info.textContent).toMatch(/Cada fila es cuánto movió/)
-  expect(info.textContent).toMatch(/Mercado cerrado/)
+  // La sesión de los ítems (24 dic) es el día fijado: no es un cierre anterior.
+  expect(info.textContent).not.toMatch(/Mercado cerrado/)
   fireEvent.click(info.querySelector('button[aria-label="Cerrar"]'))
   expect(screen.queryByRole('dialog', { name: /Cómo leer estos movimientos/ })).toBeNull()
   expect(screen.getByRole('dialog', { name: /Movimientos del último cierre|Mayores movimientos/ })).toBeTruthy()
