@@ -38,6 +38,7 @@ export default function PrintSummary({
   baseCurrency = 'USD', convert,
   profileName = '',
   lang, onClose,
+  closedYearSnapshots = null, settings = null,
 }) {
   useEscClose(onClose)
   const t = (es, en) => lang === 'es' ? es : en
@@ -56,10 +57,11 @@ export default function PrintSummary({
     ytdBreakdown, ytdBreakdownReason, annualDividends, estimatedAnnualIncome,
     benchmarkName, benchmarkYtdPct: benchmarkReturn, volatilityPct, sharpe, beta,
     baseCurrency, convert, profileName, period,
+    closedYearSnapshots, settings,
   }), [items, transactions, snapshots, netWorth, totalAssets, returnYTD, ytdChange,
     returnSinceStart, sinceStartDate, ytdBreakdown, ytdBreakdownReason, annualDividends,
     estimatedAnnualIncome, benchmarkName, benchmarkReturn, volatilityPct, sharpe, beta,
-    baseCurrency, convert, profileName, period])
+    baseCurrency, convert, profileName, period, closedYearSnapshots, settings])
 
   const fmtRaw = (v) => formatCurrency(Math.abs(v || 0))
   const fmtAcc = (v) => (v < 0 ? `(${fmtRaw(v)})` : fmtRaw(v))
@@ -124,6 +126,7 @@ export default function PrintSummary({
         benchmarkName, benchmarkReturn,
         volatilityPct, sharpe, beta,
         profileName, baseCurrency, convert, period,
+        closedYearSnapshots, settings,
       })
     } catch (err) {
       console.error('[report] PDF generation failed:', err)
