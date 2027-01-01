@@ -52,7 +52,7 @@ import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow }
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
-import { computePortfolioWindowTWR, computeReconciledAccountTWR, computeChainedTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
+import { computePortfolioWindowTWR, computeReconciledAccountTWR, computeSeriesTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
 import { ytdTransferLegs, dayOfTx, flowsForAccountView, flowSettledBy, settledFlows } from '@/lib/internalTransferFlows'
 import { correctLedgerAnchor, correctLedgerSnapshots, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
@@ -3340,8 +3340,22 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // mismos flujos que ya se netearon (incluidas las patas de traspaso).
     const accountTwrPct = (key, start, endVal) => {
       if (!(start > 0) || !(endVal > 0) || !(nowTs > ytdStartTs)) return null
-      const twr = computeChainedTWR({
-        points: [{ ts: ytdStartTs, value: start }, { ts: nowTs, value: endVal }],
+      // Puntos intermedios de ESTA cuenta, el mismo motor encadenado que su
+      // gráfica de AÑO. Con solo arranque y hoy el % no es el de la gráfica
+      // cuando hubo flujos o el valor se movió en el medio.
+      const series = [{ ts: ytdStartTs, value: start }]
+      for (const snap of snapshots || []) {
+        if (!snap || !snap.date || !snap._accountsUSD) continue
+        const raw = Number(snap._accountsUSD[key])
+        if (!(raw > 0)) continue
+        const ts = Date.parse(`${String(snap.date).slice(0, 10)}T12:00:00Z`)
+        if (!Number.isFinite(ts) || ts <= ytdStartTs || ts >= nowTs) continue
+        const value = convertSnapshot ? convertSnapshot(raw) : raw
+        if (value > 0) series.push({ ts, value })
+      }
+      series.push({ ts: nowTs, value: endVal })
+      const twr = computeSeriesTWR({
+        series,
         transactions: flowTxByAccount.get(key) || [],
         convert,
         baseCurrency,
