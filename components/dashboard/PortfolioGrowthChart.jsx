@@ -22,6 +22,7 @@ import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } fro
 import { chartFlowsForHeaderYtd, correctLedgerSnapshots } from '@/lib/ledgerAnchorYtd'
 import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
 import { flowsForAccountView, flowSettledBy } from '@/lib/internalTransferFlows'
+import { institutionYearAnchor } from '@/lib/institutionYearSeries'
 import { calendarDate, calendarMonthStartTs, calendarToday, calendarYear, calendarYearStartTs } from '@/lib/calendarClock'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
@@ -84,37 +85,8 @@ function brokerNavsForShownInst(snapshots, scopedItems, shownInst) {
   })
 }
 
-function institutionYearAnchor({ snapshots, scopedItems, shownInst, year, convert, baseCurrency }) {
-  const bc = baseCurrency || 'USD'
-  const toBase = (usd) => (convert ? convert(usd, 'USD', bc) : usd)
-  if (shownViewIsIbkr(scopedItems)) {
-    const snap = findYearStartAnchor(brokerNavsForShownInst(snapshots, scopedItems, shownInst), year)
-    if (snap?.date) {
-      const val = snap._source === 'manual' && snap._rawValue != null && snap._rawCurrency === bc
-        ? snap._rawValue
-        : toBase(snapshotAssetsUSD(snap))
-      if (val > 0) return { ts: new Date(snap.date).getTime(), value: val }
-    }
-  }
-  const keys = new Set((scopedItems || []).map((it) => accountKeyOfItem(it)).filter(Boolean))
-  const full = findYearStartAnchor(preferFullPortfolioPerDay(snapshots), year)
-  const accounts = full && full._accountsUSD
-  if (!full?.date || !accounts || typeof accounts !== 'object') return null
-  let sum = 0
-  let hit = false
-  for (const k of keys) {
-    if (accounts[k] != null && Number(accounts[k]) > 0) {
-      sum += Number(accounts[k])
-      hit = true
-    }
-  }
-  if (!hit && accounts[shownInst] != null && Number(accounts[shownInst]) > 0) {
-    sum = Number(accounts[shownInst])
-    hit = true
-  }
-  if (!hit) return null
-  return { ts: new Date(full.date).getTime(), value: toBase(sum) }
-}
+// El ancla de AÑO de una institución vive en lib/institutionYearSeries.js,
+// la misma función que usa el % del desglose.
 
 // Con muchas instituciones el scroll horizontal deja de alcanzar para
 // encontrar una en particular sin buscar; arriba de este umbral se suma un

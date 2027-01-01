@@ -52,7 +52,8 @@ import { dropLedgerSupersededFlows, ledgerItemIds, LEDGER_SOURCE, isLedgerFlow }
 import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
-import { computePortfolioWindowTWR, computeReconciledAccountTWR, computeSeriesTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
+import { computePortfolioWindowTWR, computeReconciledAccountTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
+import { institutionYearAnchor, extendYearSeries, institutionYearTwr, accountPointsFromHistory } from '@/lib/institutionYearSeries'
 import { ytdTransferLegs, dayOfTx, flowsForAccountView, flowSettledBy, settledFlows } from '@/lib/internalTransferFlows'
 import { correctLedgerAnchor, correctLedgerSnapshots, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
@@ -2181,6 +2182,9 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
               // No tiene por que ser la fecha del ancla, y cuando se separan el
               // panel mide los arranques en un dia distinto al que declara.
               measuredTs: picked.startTs ?? null,
+              // Serie con desglose por ítem: el % de cada cuenta se encadena
+              // sobre estos mismos puntos, no sobre una foto de arranque y hoy.
+              points: pts.filter((p) => p && p.byKey).map((p) => ({ ts: p.ts, byKey: p.byKey })),
             })
           } else if (!cancelled) {
             setYtdEndpoints(null)
@@ -3340,26 +3344,24 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
     // mismos flujos que ya se netearon (incluidas las patas de traspaso).
     const accountTwrPct = (key, start, endVal) => {
       if (!(start > 0) || !(endVal > 0) || !(nowTs > ytdStartTs)) return null
-      // Puntos intermedios de ESTA cuenta, el mismo motor encadenado que su
-      // gráfica de AÑO. Con solo arranque y hoy el % no es el de la gráfica
-      // cuando hubo flujos o el valor se movió en el medio.
-      const series = [{ ts: ytdStartTs, value: start }]
-      for (const snap of snapshots || []) {
-        if (!snap || !snap.date || !snap._accountsUSD) continue
-        const raw = Number(snap._accountsUSD[key])
-        if (!(raw > 0)) continue
-        const ts = Date.parse(`${String(snap.date).slice(0, 10)}T12:00:00Z`)
-        if (!Number.isFinite(ts) || ts <= ytdStartTs || ts >= nowTs) continue
-        const value = convertSnapshot ? convertSnapshot(raw) : raw
-        if (value > 0) series.push({ ts, value })
-      }
-      series.push({ ts: nowTs, value: endVal })
-      const twr = computeSeriesTWR({
+      const scoped = (portfolioItems || []).filter((it) => accountOf.get(it.id) === key)
+      const history = accountPointsFromHistory(ytdEndpoints?.points, portfolioItems, key, { convert, baseCurrency })
+      const anchor = institutionYearAnchor({
+        snapshots, scopedItems: scoped, shownInst: key, year: calendarYear(), convert, baseCurrency,
+      })
+      const series = extendYearSeries(
+        history.length > 0 ? history : [{ ts: ytdStartTs, value: start }],
+        anchor || { ts: ytdStartTs, value: start },
+        { endTs: nowTs, endValue: endVal },
+      )
+      const lastTs = series.length > 0 ? series[series.length - 1].ts : nowTs
+      const flows = (flowTxByAccount.get(key) || []).filter((tx) => flowSettledBy(tx, { today: calendarToday(), endTs: lastTs }))
+      const twr = institutionYearTwr({
         series,
-        transactions: flowTxByAccount.get(key) || [],
+        flows,
+        items: scoped,
         convert,
         baseCurrency,
-        items: (portfolioItems || []).filter((it) => accountOf.get(it.id) === key),
       })
       return twr && Number.isFinite(twr.pct) ? twr.pct : null
     }
