@@ -22,7 +22,7 @@ import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } fro
 import { chartFlowsForHeaderYtd, correctLedgerSnapshots } from '@/lib/ledgerAnchorYtd'
 import { computeSeriesTWR, isLedgerTailPending } from '@/lib/twrEngine'
 import { flowsForAccountView, flowSettledBy } from '@/lib/internalTransferFlows'
-import { institutionYearAnchor } from '@/lib/institutionYearSeries'
+import { institutionYearAnchor, finalizeInstitutionYearSeries } from '@/lib/institutionYearSeries'
 import { calendarDate, calendarMonthStartTs, calendarToday, calendarYear, calendarYearStartTs } from '@/lib/calendarClock'
 import ErrorState from '@/components/ui/ErrorState'
 import InlineNotice from '@/components/ui/InlineNotice'
@@ -1464,6 +1464,28 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
         }
         if (anchor) pts = [{ ts: open - 60000, date: new Date(open - 60000), value: anchor.value }, ...pts]
       }
+    }
+
+    // AÑO de una institución: la serie final (ancla, valor vivo) sale de la
+    // misma función que usa el desglose. "Todas" y el resto de rangos siguen
+    // el camino de siempre.
+    if (!ledgerMode && period === 'YTD' && shownInst !== 'ALL') {
+      const yearPts = finalizeInstitutionYearSeries({
+        points: pts,
+        snapshots,
+        scopedItems,
+        shownInst,
+        currentTotal,
+        now: Date.now(),
+        convert,
+        baseCurrency,
+      })
+      if (isPerf && !apiTransactional && firstRealTs != null && yearPts.length > 1
+        && yearPts[0].ts < firstRealTs - 3600000) {
+        const real = yearPts.filter((p) => p.ts >= firstRealTs - 3600000)
+        if (real.length >= 2) return real
+      }
+      return yearPts
     }
 
     const keepLeadingZeros = ['YTD', 'MTD'].includes(period)

@@ -53,7 +53,7 @@ import { reconciledShapeItems } from '@/lib/ledgerSeries'
 import { holdingsAtClose, tailShapeItems, spliceTailShape, lastStoredClose } from '@/lib/ledgerTailHoldings'
 import { reconciledAccountYtd, applyReconciledRowsToBreakdown } from '@/lib/ledgerYtdBreakdown'
 import { computePortfolioWindowTWR, computeReconciledAccountTWR, buildAccountYtdTwrMap } from '@/lib/twrEngine'
-import { institutionYearAnchor, extendYearSeries, institutionYearTwr, accountPointsFromHistory } from '@/lib/institutionYearSeries'
+import { finalizeInstitutionYearSeries, institutionYearFlows, institutionYearReturn, accountPointsFromHistory } from '@/lib/institutionYearSeries'
 import { ytdTransferLegs, dayOfTx, flowsForAccountView, flowSettledBy, settledFlows } from '@/lib/internalTransferFlows'
 import { correctLedgerAnchor, correctLedgerSnapshots, dropInternalLedgerTransfers } from '@/lib/ledgerAnchorYtd'
 import { computeNetContributions, computePeriodicReturns, computeSharpeRatio, computeVolatility, computeMaxDrawdown, computeHHI, generateInsights, computeAssetAttribution, inferPeriodsPerYear, filterValueSpikes, pairPortfolioWithBenchmark } from '@/components/dashboard/analytics'
@@ -2861,22 +2861,9 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       // en el cierre del 31 dic, que el 1 de enero es un día antes: la fila
       // mostraba la ganancia del broker y «Sin atribuir» la cancelaba para
       // cuadrar con un encabezado que todavía no la había medido.
-      const headerFrom = ytdStartTs != null && Number.isFinite(Number(ytdStartTs))
-        ? new Date(Number(ytdStartTs)).toISOString().slice(0, 10)
-        : null
-      let row = rec
-      if (headerFrom && today) {
-        const aligned = reconciledAccountYtd({
-          nav, flows, daily,
-          today,
-          endValue: endValue > 0 ? endValue : null,
-          now: Date.now(),
-          period: 'CUSTOM',
-          custom: { from: headerFrom },
-        })
-        if (aligned) row = aligned
-      }
-      if (row) out[key] = row
+      // La fila usa el mismo AÑO que la gráfica conciliada: ancla en el
+      // cierre anterior al 1 de enero, no en el día del ancla del portafolio.
+      if (rec) out[key] = rec
     }
     return Object.keys(out).length > 0 ? out : null
   }, [ledgerAccountsSetting, portfolioItems, viewTransactions, ledgerShapeByKey, convert, baseCurrency, ytdStartTs])
@@ -3346,17 +3333,19 @@ export function useDashboardData({ user, lang, activePortfolio, activeEntity = '
       if (!(start > 0) || !(endVal > 0) || !(nowTs > ytdStartTs)) return null
       const scoped = (portfolioItems || []).filter((it) => accountOf.get(it.id) === key)
       const history = accountPointsFromHistory(ytdEndpoints?.points, portfolioItems, key, { convert, baseCurrency })
-      const anchor = institutionYearAnchor({
-        snapshots, scopedItems: scoped, shownInst: key, year: calendarYear(), convert, baseCurrency,
+      const series = finalizeInstitutionYearSeries({
+        points: history.length > 0 ? history : [{ ts: ytdStartTs, value: start }],
+        snapshots,
+        scopedItems: scoped,
+        shownInst: key,
+        currentTotal: endVal,
+        now: nowTs,
+        convert,
+        baseCurrency,
       })
-      const series = extendYearSeries(
-        history.length > 0 ? history : [{ ts: ytdStartTs, value: start }],
-        anchor || { ts: ytdStartTs, value: start },
-        { endTs: nowTs, endValue: endVal },
-      )
       const lastTs = series.length > 0 ? series[series.length - 1].ts : nowTs
-      const flows = (flowTxByAccount.get(key) || []).filter((tx) => flowSettledBy(tx, { today: calendarToday(), endTs: lastTs }))
-      const twr = institutionYearTwr({
+      const flows = institutionYearFlows(flowTxByAccount.get(key) || [], { today: calendarToday(), endTs: lastTs })
+      const twr = institutionYearReturn({
         series,
         flows,
         items: scoped,
