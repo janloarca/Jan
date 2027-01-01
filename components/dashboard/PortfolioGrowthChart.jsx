@@ -2284,12 +2284,39 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     const source = chartFlowsForHeaderYtd(scopedTransactions || [], transactions, items, {
       shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
     })
-    return (source || []).filter((tx) => {
+    const startDay = new Date(startTs).toISOString().slice(0, 10)
+    const baseOf = (tx) => {
+      const raw = Number(tx.totalAmount ?? tx.amount ?? 0) || 0
+      return convert ? convert(raw, tx.currency || 'USD', baseCurrency || 'USD') : raw
+    }
+    const candidates = (source || []).filter((tx) => {
       const ty = (tx.type || '').toUpperCase()
       if (ty !== 'DEPOSIT' && ty !== 'WITHDRAWAL') return false
       if (tx._source === 'manual_loan_proceeds') return false
       const ts = new Date(tx.date).getTime()
-      return Number.isFinite(ts) && ts > startTs
+      return Number.isFinite(ts)
+    })
+    // Un depósito del día del arranque ya está en el primer punto cuando ese
+    // punto cubre al menos la mitad del depósito. La mitad tolera que, en
+    // otra moneda, el arranque y el depósito a la tasa de hoy no coincidan
+    // al centavo. Si el arranque es mucho más chico, el punto es el saldo
+    // ANTERIOR al depósito y hay que netearlo.
+    const startDayDepositAlreadyIn = (tx) => firstVal + 0.01 >= baseOf(tx) * 0.5
+    return candidates.filter((tx) => {
+      const ts = new Date(tx.date).getTime()
+      if (ts > startTs) return true
+      const day = String(tx.date).slice(0, 10)
+      if (day !== startDay) return false
+      if ((tx.type || '').toUpperCase() !== 'DEPOSIT') return false
+      return !startDayDepositAlreadyIn(tx)
+    }).map((tx) => {
+      const day = String(tx.date).slice(0, 10)
+      const hit = measuredData.find((p) => new Date(p.ts).toISOString().slice(0, 10) === day)
+      // El TWR exige flujo estrictamente posterior al arranque. Un depósito
+      // del mismo día que el primer punto, si hay que netearlo, se fecha un
+      // instante después para que caiga en el tramo donde el saldo salta.
+      const aligned = hit ? hit.ts : new Date(tx.date).getTime()
+      return { ...tx, ts: Math.max(aligned, startTs + 1) }
     })
   })()
   const netFlowsAfterStart = windowFlows.reduce((sum, tx) => {
@@ -2299,6 +2326,14 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   }, 0)
   const headerInvestedBase = windowFlows.length > 0 ? firstVal + netFlowsAfterStart : investedBase
   const windowGrowth = computeWindowGrowth({ firstVal, lastVal, investedBase: headerInvestedBase, entryFeesInScope, weightedNewCapital: contributionLine ? contributionLine.weightedNewCapital : null })
+  // computeWindowGrowth no suma un retiro de vuelta (el capital nuevo no baja
+  // de cero). El $ del encabezado sí: fin − inicio − (depósitos − retiros),
+  // más la comisión de entrada cuyo depósito de apertura sí se neteó, para
+  // no cobrarla como pérdida. Misma lista de flujos que el TWR.
+  const feesNetted = windowFlows.some((tx) => tx._source === 'manual_new_account') ? entryFeesInScope : 0
+  const headerDisplayAbs = windowFlows.length > 0
+    ? (lastVal - firstVal - netFlowsAfterStart + feesNetted)
+    : windowGrowth.displayAbs
   // Punto 1 de la auditoria del 30 oct: en DAY de la vista "Todas" la tarjeta
   // HOY (computeDayChange) y este encabezado median dos cosas distintas
   // (cambio de cotizacion por posicion contra la diferencia entre dos puntos
@@ -2325,8 +2360,21 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       : shownInst === 'ALL' && period === 'MTD' && returnMTD != null && isFinite(returnMTD)
       ? returnMTD
       : computeSeriesTWR({
-          series: measuredData,
-          transactions: windowFlows,
+          // El punto diario vive a medianoche UTC. La devolución de la
+          // comisión de entrada compara la compra con el fin del tramo: si
+          // ese fin es la medianoche, la compra del mismo día queda fuera y
+          // el TWR cobra la comisión como pérdida. Para el motor, el cierre
+          // de ese día es el final del día, no su medianoche. La línea
+          // dibujada no se mueve.
+          series: measuredData.map((p, i) => (
+            i > 0 && p.ts % 86400000 === 0 ? { ...p, ts: p.ts + 86400000 - 1 } : p
+          )),
+          transactions: windowFlows.map((tx) => {
+            const day = String(tx.date || '').slice(0, 10)
+            const idx = measuredData.findIndex((p) => p.ts % 86400000 === 0 && new Date(p.ts).toISOString().slice(0, 10) === day)
+            if (idx <= 0) return tx
+            return { ...tx, ts: measuredData[idx].ts + 86400000 - 1 }
+          }),
           items: scopedItems,
           convert,
           baseCurrency,
@@ -2340,7 +2388,7 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
     : ledgerTwr
     ? ledgerTwr.pct
     : (seriesTwr != null && isFinite(seriesTwr) ? seriesTwr : windowGrowth.growthPct)
-  const rawDisplayAbs = useCardDay ? dayChange.abs : windowGrowth.displayAbs
+  const rawDisplayAbs = useCardDay ? dayChange.abs : headerDisplayAbs
   const displayAbs = Number.isFinite(rawDisplayAbs) && Math.abs(rawDisplayAbs) < 0.005 ? 0 : rawDisplayAbs
   const rawGrowthPct = growthPct
   const shownGrowthPct = rawGrowthPct != null && Number.isFinite(rawGrowthPct) && Math.abs(rawGrowthPct) < 0.005 ? 0 : rawGrowthPct
