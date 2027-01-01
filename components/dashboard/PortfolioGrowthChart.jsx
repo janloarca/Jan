@@ -2280,7 +2280,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
   // punto) fabricaba un −50% mientras el $ mostraba el salto crudo.
   const windowFlows = (() => {
     const startTs = measuredData.length > 0 ? measuredData[0].ts : null
-    if (startTs == null) return []
+    const endTs = measuredData.length > 0 ? measuredData[measuredData.length - 1].ts : null
+    if (startTs == null || endTs == null) return []
     const source = chartFlowsForHeaderYtd(scopedTransactions || [], transactions, items, {
       shownInst, period, ytdStartTs, ytdStartValue, ledgerAccounts, convert, baseCurrency,
     })
@@ -2294,7 +2295,10 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       if (ty !== 'DEPOSIT' && ty !== 'WITHDRAWAL') return false
       if (tx._source === 'manual_loan_proceeds') return false
       const ts = new Date(tx.date).getTime()
-      return Number.isFinite(ts)
+      // Un flujo posterior al último punto (interés fechado a fin de mes,
+      // por ejemplo) todavía no está en el valor final. Restarlo inventa
+      // una pérdida en el $ mientras el % no lo ve.
+      return Number.isFinite(ts) && ts <= endTs
     })
     // Un depósito del día del arranque ya está en el primer punto cuando ese
     // punto cubre al menos la mitad del depósito. La mitad tolera que, en
@@ -2360,21 +2364,8 @@ export default function PortfolioGrowthChart({ items: itemsProp, lots, snapshots
       : shownInst === 'ALL' && period === 'MTD' && returnMTD != null && isFinite(returnMTD)
       ? returnMTD
       : computeSeriesTWR({
-          // El punto diario vive a medianoche UTC. La devolución de la
-          // comisión de entrada compara la compra con el fin del tramo: si
-          // ese fin es la medianoche, la compra del mismo día queda fuera y
-          // el TWR cobra la comisión como pérdida. Para el motor, el cierre
-          // de ese día es el final del día, no su medianoche. La línea
-          // dibujada no se mueve.
-          series: measuredData.map((p, i) => (
-            i > 0 && p.ts % 86400000 === 0 ? { ...p, ts: p.ts + 86400000 - 1 } : p
-          )),
-          transactions: windowFlows.map((tx) => {
-            const day = String(tx.date || '').slice(0, 10)
-            const idx = measuredData.findIndex((p) => p.ts % 86400000 === 0 && new Date(p.ts).toISOString().slice(0, 10) === day)
-            if (idx <= 0) return tx
-            return { ...tx, ts: measuredData[idx].ts + 86400000 - 1 }
-          }),
+          series: measuredData,
+          transactions: windowFlows,
           items: scopedItems,
           convert,
           baseCurrency,

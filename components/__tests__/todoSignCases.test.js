@@ -176,6 +176,68 @@ it('Bam con saldo chico y depósito grande el mismo día no muestra cientos de p
   expectSameSign(text)
 })
 
+it.each(['YTD', 'MTD'])('Bam en %s: reproducir signo del $ y del %', async (period) => {
+  jest.setSystemTime(new Date('2026-09-15T18:00:00.000Z'))
+  expect(calendarToday()).toBe('2026-09-15')
+  await renderChart({
+    convert: gtqConvert,
+    items: [
+      { id: 'g', type: 'Bank', symbol: 'BAM', name: 'Bam', institution: 'Bam', quantity: 1, currentPrice: 8200 / 7.6, purchasePrice: 8000 / 7.6, currency: 'USD', _originalCurrency: 'GTQ', acquisitionDate: '2025-06-01' },
+      other,
+    ],
+    transactions: [
+      { id: 'd', type: 'DEPOSIT', date: '2026-03-10', totalAmount: 1500, currency: 'GTQ', symbol: 'BAM', _linkedItemId: 'g' },
+      { id: 'w', type: 'WITHDRAWAL', date: '2026-08-20', totalAmount: 400, currency: 'GTQ', symbol: 'BAM', _linkedItemId: 'g' },
+      { id: 'i', type: 'DEPOSIT', date: '2026-12-31', totalAmount: 80, currency: 'GTQ', symbol: 'BAM', _linkedItemId: 'g', _source: 'manual_yield' },
+    ],
+    points: [
+      { ts: Date.UTC(2026, 0, 2), total: 8000 / 7.6 },
+      { ts: Date.UTC(2026, 2, 10), total: 9500 / 7.6 },
+      { ts: Date.UTC(2026, 7, 20), total: 9100 / 7.6 },
+      { ts: Date.UTC(2026, 8, 1), total: 8120 / 7.6 },
+      { ts: Date.UTC(2026, 8, 15, 12), total: 8200 / 7.6 },
+    ],
+  })
+  const text = await openPeriod(period, 'Bam')
+  // eslint-disable-next-line no-console
+  const card = document.querySelector('[data-chart-points]')
+  expect(card).toBeTruthy()
+  expectSameSign(text)
+})
+
+it('Banco Industrial en TODO: magnitud del $ y del %', async () => {
+  await renderChart({
+    convert: gtqConvert,
+    items: [
+      { id: 'g', type: 'Bank', symbol: 'BI', name: 'BI', institution: 'Banco Industrial', quantity: 1, currentPrice: 24000 / 7.6, purchasePrice: 10000 / 7.6, currency: 'USD', _originalCurrency: 'GTQ', acquisitionDate: '2025-01-10' },
+      other,
+    ],
+    transactions: [
+      { id: 'd1', type: 'DEPOSIT', date: '2025-01-10', totalAmount: 10000, currency: 'GTQ', symbol: 'BI', _linkedItemId: 'g' },
+      { id: 'd2', type: 'DEPOSIT', date: '2026-02-01', totalAmount: 8000, currency: 'GTQ', symbol: 'BI', _linkedItemId: 'g' },
+      { id: 'w1', type: 'WITHDRAWAL', date: '2026-05-01', totalAmount: 3000, currency: 'GTQ', symbol: 'BI', _linkedItemId: 'g' },
+      { id: 'd3', type: 'DEPOSIT', date: '2026-09-01', totalAmount: 9000, currency: 'GTQ', symbol: 'BI', _linkedItemId: 'g' },
+    ],
+    points: [
+      { ts: Date.UTC(2025, 0, 10), total: 10000 / 7.6 },
+      { ts: Date.UTC(2026, 1, 1), total: 18000 / 7.6 },
+      { ts: Date.UTC(2026, 4, 1), total: 15000 / 7.6 },
+      { ts: Date.UTC(2026, 8, 1), total: 24000 / 7.6 },
+      { ts: Date.UTC(2026, 11, 31), total: 24000 / 7.6 },
+    ],
+  })
+  const text = await openPeriod('ALL', 'Banco Industrial')
+  // eslint-disable-next-line no-console
+  const change = headerChange(text)
+  expect(change).toBeTruthy()
+  expectSameSign(text)
+  // Con la misma tasa, el saldo en quetzales solo se movió por depósitos y
+  // retiros: el $ queda cerca de cero y el TWR también. Un hueco grande
+  // sería un flujo que una de las dos cuentas no vio.
+  expect(Math.abs(change.abs)).toBeLessThan(1)
+  expect(Math.abs(change.pct)).toBeLessThan(1)
+})
+
 it.each(['1W', 'MTD', '1M', '3M', 'YTD', '1Y', 'ALL'])('en %s el $ y el % del banco con retiro tienen el mismo signo', async (period) => {
   await renderChart({
     items: [
@@ -205,5 +267,86 @@ it.each(['1W', 'MTD', '1M', '3M', 'YTD', '1Y', 'ALL'])('en %s el $ y el % del ba
   }
   const text = card.textContent || ''
   if (!headerChange(text)) return
+  expectSameSign(text)
+})
+
+it('HOY termina en el valor vivo, no en el snapshot de medianoche', async () => {
+  const today = calendarToday()
+  expect(today).toBe('2027-01-01')
+  mockHistory([
+    { ts: Date.parse('2027-01-01T14:30:00Z'), total: 9800 },
+    { ts: Date.parse('2027-01-01T19:00:00Z'), total: 9700 },
+  ])
+  render(
+    <PortfolioGrowthChart
+      lang="en"
+      convert={(v) => v}
+      baseCurrency="USD"
+      lots={[]}
+      items={[
+        { id: 's', type: 'Stock', symbol: 'VOO', name: 'VOO', institution: 'Broker', _source: 'ibkr', quantity: 1, currentPrice: 9700, purchasePrice: 9000, currency: 'USD' },
+        other,
+      ]}
+      snapshots={[
+        { date: '2026-12-31', totalActivosUSD: 10000, netWorthUSD: 10000, _source: 'daily' },
+        { date: '2027-01-01', totalActivosUSD: 9900, netWorthUSD: 9900, _source: 'daily' },
+      ]}
+      transactions={[]}
+    />,
+  )
+  await waitFor(() => expect(screen.queryByText('Loading data...')).toBeNull())
+  fireEvent.click(screen.getByRole('tab', { name: 'DAY' }))
+  await waitFor(() => expect(screen.queryByText('Loading data...')).toBeNull())
+  const text = document.querySelector('[data-chart-points]')?.textContent || document.body.textContent || ''
+  const change = headerChange(text)
+  expect(change).toBeTruthy()
+  // El vivo es 9700 contra un cierre previo de 10000: el % tiene que ser
+  // negativo, igual que el $. Si el punto de medianoche se corre detrás del
+  // vivo, el motor termina en 9900 y el signo se da vuelta.
+  expect(change.abs).toBeLessThan(0)
+  expect(change.pct).toBeLessThan(0)
+  expect(text).toMatch(/\$9,750\.00/)
+})
+
+it('un salto de +110% en 3 días sigue filtrado como en master', async () => {
+  await renderChart({
+    items: [
+      { id: 'b', type: 'Bank', symbol: 'CAJA', name: 'Caja', institution: 'Banco Salto', quantity: 1, currentPrice: 2100, purchasePrice: 1000, currency: 'USD', acquisitionDate: '2026-06-01' },
+      other,
+    ],
+    transactions: [],
+    points: [
+      { ts: Date.UTC(2026, 5, 1), total: 1000 },
+      { ts: Date.UTC(2026, 5, 4), total: 2100 },
+      { ts: Date.UTC(2026, 5, 20), total: 2100 },
+      { ts: Date.UTC(2026, 11, 31), total: 2100 },
+    ],
+  })
+  const text = await openPeriod('ALL', 'Banco Salto')
+  const change = headerChange(text)
+  expect(change).toBeTruthy()
+  expect(Math.abs(change.pct)).toBeLessThan(1)
+})
+
+it('el bono con comisión sigue en un % positivo', async () => {
+  await renderChart({
+    items: [
+      { id: 'bond', type: 'Bond', symbol: 'BONO', name: 'Bono', institution: 'Casa Bono', quantity: 1, currentPrice: 6000, purchasePrice: 6000, currency: 'USD', acquisitionDate: '2026-03-01', entryFee: 98, entryFeeMode: 'separate' },
+      { id: 'cash', type: 'Bank', symbol: 'CASHB', name: 'Caja bono', institution: 'Casa Bono', quantity: 1, currentPrice: 300, purchasePrice: 0, currency: 'USD', acquisitionDate: '2026-03-01' },
+      other,
+    ],
+    transactions: [
+      { id: 'd', type: 'DEPOSIT', date: '2026-03-01', totalAmount: 6098, currency: 'USD', symbol: 'BONO', _linkedItemId: 'bond', _source: 'manual_new_account' },
+    ],
+    points: [
+      { ts: Date.UTC(2026, 0, 5), total: 100 },
+      { ts: Date.UTC(2026, 2, 1), total: 6100 },
+      { ts: Date.UTC(2026, 7, 15), total: 6400 },
+      { ts: Date.UTC(2026, 11, 31), total: 6300 },
+    ],
+  })
+  const text = await openPeriod('ALL', 'Casa Bono')
+  const change = headerChange(text)
+  expect(change.pct).toBeGreaterThan(0)
   expectSameSign(text)
 })
