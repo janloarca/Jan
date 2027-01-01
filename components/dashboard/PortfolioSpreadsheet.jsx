@@ -6,6 +6,7 @@ import { ZoomIn, ZoomOut, FileText, FileSpreadsheet, RefreshCw } from 'lucide-re
 import ChispudoLoader from '@/components/ui/ChispudoLoader'
 import { todayLocalISO } from '@/lib/localDate'
 import { calendarMonthKey, calendarYear } from '@/lib/calendarClock'
+import { closedYearYtd } from '@/lib/closedYearYtd'
 import { formatCurrency, formatDate, getItemValue, getTypeCategory, isExcludedFromNetWorth, isBankLike, isMarketPriced, getEffectiveYield, TYPE_COLORS, BROKER_NAV_SOURCES, DEBT_CLARIFICATION, CATEGORY_ORDER, debtTermLabel } from './utils'
 import { toRawItem } from '@/lib/rawItem'
 import { applyObservations, upsertObservation, removeObservation, findObservation, observationGap } from '@/lib/sheetObservations'
@@ -262,7 +263,7 @@ export function shareLabel(value, total) {
   return `${p.toFixed(0)}%`
 }
 
-export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateItem, onEditItem, onShowItemInfo, onAddTransaction, onUpdateTransaction, onDeleteTransaction, returnYTD, netWorth, convert, baseCurrency, onSaveItemSnapshots, onLoadItemSnapshots, observations, onSaveObservations, lots, transactions, onRegisterRecalculate, readOnly = false }) {
+export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateItem, onEditItem, onShowItemInfo, onAddTransaction, onUpdateTransaction, onDeleteTransaction, returnYTD, netWorth, convert, baseCurrency, onSaveItemSnapshots, onLoadItemSnapshots, observations, onSaveObservations, lots, transactions, onRegisterRecalculate, readOnly = false, accountCalibrations = [], settings = null }) {
   const t = (es, en) => lang === 'es' ? es : en
   const [showOriginal, setShowOriginal] = useState(false)
   const [loadingHistory, setLoadingHistory] = useState(false)
@@ -1683,6 +1684,47 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
     URL.revokeObjectURL(url)
   }, [categories, months, currentMonthKey, historicalItems, monthlyTotals, grandTotal, fallbackMonths, selectedYear, lang, viewMode, baseCurrency, closedRowsFor])
 
+  // Años ANTERIORES (p. ej. 2026 visto en 2027): la columna de cierre del año
+  // (diciembre en la vista mensual, la columna del año en año a año) muestra el
+  // cierre guardado en las filas que antes solo se llenaban en la columna
+  // actual. Solo lectura: lee `historicalItems`, que ya está en memoria.
+  const priorYearCloseKey = (mk) => {
+    const y = Number(String(mk).slice(0, 4))
+    return y < currentYear && String(mk).slice(5, 7) === '12'
+  }
+  const priorYearYtdByYear = useMemo(() => {
+    const out = {}
+    const years = new Set((availableYears || []).filter(y => y < currentYear))
+    years.forEach(y => {
+      out[y] = closedYearYtd({ year: y, snapshots, accountCalibrations, items, transactions, settings, convert, baseCurrency })
+    })
+    return out
+  }, [availableYears, currentYear, snapshots, accountCalibrations, items, transactions, settings, convert, baseCurrency])
+
+  // Patrimonio neto por moneda al cierre guardado de un mes. El caché mensual
+  // guarda el valor de cada ítem en moneda BASE; la moneda es la del ítem hoy
+  // (`_originalCurrency`), porque la moneda de cada cierre no se guarda aparte.
+  // El monto en moneda original de ese cierre tampoco se guarda: no se muestra.
+  const currencyBreakdownAt = (mk) => {
+    const hist = historicalItems[mk]
+    if (!hist || Object.keys(hist).length === 0) return null
+    const out = {}
+    let any = false
+    items.forEach(it => {
+      if (!it.id || !hist[it.id] || isExcludedFromNetWorth(it)) return
+      const mag = Number(hist[it.id].value)
+      if (!Number.isFinite(mag)) return
+      const val = it.isDebt ? -Math.abs(mag) : mag
+      const cur = it._originalCurrency || it.currency || 'USD'
+      const bucket = (cur === 'USD' || cur === '$') ? 'USD' : cur
+      out[bucket] = out[bucket] || { usd: 0, gross: 0 }
+      out[bucket].usd += val
+      out[bucket].gross += Math.abs(val)
+      any = true
+    })
+    return any ? out : null
+  }
+
   const isCurrentYear = selectedYear === currentYear
   const prevMonthKey = months.length >= 2 ? months[months.length - 2] : null
   const prevTotal = prevMonthKey ? monthlyTotals[prevMonthKey] : null
@@ -2740,9 +2782,14 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                     {showOriginal && <td className="text-center py-1.5 px-1 text-xs">{cur}</td>}
                     {months.map(mk => {
                       const isCurrent = mk === currentMonthKey
+                      // Cierre de un año anterior: el desglose por moneda de ESE
+                      // cierre guardado, en moneda base (el monto original de
+                      // ese cierre no se guarda).
+                      const prior = !isCurrent && priorYearCloseKey(mk) ? currencyBreakdownAt(mk) : null
+                      const priorVal = prior && prior[cur] ? prior[cur].usd : null
                       return (
                         <td key={mk} className="text-right py-1.5 px-2 text-xs tabular-nums font-mono" style={isCurrent ? { backgroundColor: CURRENT_COL_BG } : undefined}>
-                          {isCurrent ? `${displayVal < 0 ? '-' : ''}${formatNum(displayVal)}` : ''}
+                          {isCurrent ? `${displayVal < 0 ? '-' : ''}${formatNum(displayVal)}` : (priorVal != null ? `${priorVal < 0 ? '-' : ''}${formatNum(priorVal)}` : '')}
                         </td>
                       )
                     })}
@@ -2851,11 +2898,17 @@ export default function PortfolioSpreadsheet({ items, snapshots, lang, onUpdateI
                 {showOriginal && <td />}
                 {months.map(mk => {
                   const isCurrent = mk === currentMonthKey
+                  // Cierre de un año anterior: su YTD FINAL, con el mismo motor
+                  // y el mismo camino que el encabezado (lib/closedYearYtd.js).
+                  const priorYtd = !isCurrent && priorYearCloseKey(mk)
+                    ? priorYearYtdByYear[Number(String(mk).slice(0, 4))]
+                    : null
+                  const shown = isCurrent ? returnYTD : (priorYtd != null && isFinite(priorYtd) ? priorYtd : null)
                   return (
                     <td key={mk} className="text-right py-2 px-2 text-sm tabular-nums font-mono" style={isCurrent ? { backgroundColor: CURRENT_COL_BG } : undefined}>
-                      {isCurrent ? (
-                        <span className="font-semibold" style={{ color: returnYTD >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
-                          {returnYTD >= 0 ? '+' : ''}{returnYTD.toFixed(2)}%
+                      {shown != null ? (
+                        <span className="font-semibold" style={{ color: shown >= 0 ? 'var(--accent-green)' : 'var(--text-negative)' }}>
+                          {shown >= 0 ? '+' : ''}{shown.toFixed(2)}%
                         </span>
                       ) : ''}
                     </td>

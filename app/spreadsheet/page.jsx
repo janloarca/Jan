@@ -89,7 +89,7 @@ export default function SpreadsheetPage() {
     addTransaction, updateTransaction, deleteTransaction, deleteTransactionWithReversal, updateTransactionWithReversal,
     addLot, closeLotsFIFO, executeContribution, dataLoading, loadError, settings, profile,
     handleRefresh, pricesLoading, ratesLoading,
-    sheetObservations, saveSheetObservations,
+    sheetObservations, saveSheetObservations, accountCalibrations,
   } = useDashboardData({ user, lang, activePortfolio: SHEET_SCOPE })
 
   // El usuario lo pidio con estas palabras: "utilizar el boton de refresh propio
@@ -435,6 +435,8 @@ export default function SpreadsheetPage() {
             lots={lots}
             transactions={transactions}
             onRegisterRecalculate={registerRecalculate}
+            accountCalibrations={accountCalibrations}
+            settings={settings}
           />
         </div>
       ) : view === 'debts' ? (
